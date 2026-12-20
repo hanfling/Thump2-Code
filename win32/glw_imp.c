@@ -1,5 +1,5 @@
 /*
-** GLW_IMP.C
+** glw_imp.c -- modified by Sebastian Kaufel 2026
 **
 ** This file contains ALL Win32 specific stuff having to do with the
 ** OpenGL refresh.  When a port is being made the following functions
@@ -17,7 +17,8 @@
 #include "glw_win.h"
 #include "winquake.h"
 
-static qboolean GLimp_SwitchFullscreen( int width, int height );
+//static qboolean GLimp_SwitchFullscreen( int width, int height );
+LONG WINAPI GLimp_WndProc( HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam );
 qboolean GLimp_InitGL (void);
 
 glwstate_t glw_state;
@@ -25,56 +26,59 @@ glwstate_t glw_state;
 extern cvar_t *vid_fullscreen;
 extern cvar_t *vid_ref;
 
-static qboolean VerifyDriver( void )
+/*
+** VID_DestroyWindow
+*/
+qboolean VID_DestroyWindow()
 {
-	char buffer[1024];
+	if ( !wglMakeCurrent( NULL, NULL ) )
+		ri.Con_Printf( PRINT_ALL, "ref_gl::R_Shutdown() - wglMakeCurrent failed\n");
+	if ( glw_state.hGLRC )
+	{
+		if (  !wglDeleteContext( glw_state.hGLRC ) )
+			ri.Con_Printf( PRINT_ALL, "ref_gl::R_Shutdown() - wglDeleteContext failed\n");
+		glw_state.hGLRC = NULL;
+	}
+	if (glw_state.hDC)
+	{
+		if ( !ReleaseDC( glw_state.hWnd, glw_state.hDC ) )
+			ri.Con_Printf( PRINT_ALL, "ref_gl::R_Shutdown() - ReleaseDC failed\n" );
+		glw_state.hDC   = NULL;
+	}
+	if (glw_state.hWnd)
+	{
+		DestroyWindow (	glw_state.hWnd );
+		glw_state.hWnd = NULL;
+	}
 
-	strcpy( buffer, qglGetString( GL_RENDERER ) );
-	strlwr( buffer );
-	if ( strcmp( buffer, "gdi generic" ) == 0 )
-		if ( !glw_state.mcd_accelerated )
-			return false;
+	if ( gl_state.fullscreen )
+	{
+		gl_state.fullscreen = false;
+	}
+
 	return true;
 }
 
 /*
 ** VID_CreateWindow
 */
-#define	WINDOW_CLASS_NAME	"Quake 2"
-
 qboolean VID_CreateWindow( int width, int height, qboolean fullscreen )
 {
-	WNDCLASS		wc;
 	RECT			r;
 	cvar_t			*vid_xpos, *vid_ypos;
 	int				stylebits;
 	int				x, y, w, h;
 	int				exstyle;
 
-	/* Register the frame class */
-    wc.style         = 0;
-    wc.lpfnWndProc   = (WNDPROC)glw_state.wndproc;
-    wc.cbClsExtra    = 0;
-    wc.cbWndExtra    = 0;
-    wc.hInstance     = glw_state.hInstance;
-    wc.hIcon         = 0;
-    wc.hCursor       = LoadCursor (NULL,IDC_ARROW);
-	wc.hbrBackground = (void *)COLOR_GRAYTEXT;
-    wc.lpszMenuName  = 0;
-    wc.lpszClassName = WINDOW_CLASS_NAME;
-
-    if (!RegisterClass (&wc) )
-		ri.Sys_Error (ERR_FATAL, "Couldn't register window class");
-
 	if (fullscreen)
 	{
 		exstyle = WS_EX_TOPMOST;
-		stylebits = WS_POPUP|WS_VISIBLE;
+		stylebits = GLW_WINDOW_STYLE_FULLSCREEN;
 	}
 	else
 	{
 		exstyle = 0;
-		stylebits = WINDOW_STYLE;
+		stylebits = GLW_WINDOW_STYLE_WINDOWED;
 	}
 
 	r.left = 0;
@@ -102,8 +106,8 @@ qboolean VID_CreateWindow( int width, int height, qboolean fullscreen )
 
 	glw_state.hWnd = CreateWindowEx (
 		 exstyle, 
-		 WINDOW_CLASS_NAME,
-		 "Quake 2",
+		 GLW_WINDOW_CLASS_NAME,
+		 WINDOW_TITLE,
 		 stylebits,
 		 x, y, w, h,
 		 NULL,
@@ -133,7 +137,6 @@ qboolean VID_CreateWindow( int width, int height, qboolean fullscreen )
 	return true;
 }
 
-
 /*
 ** GLimp_SetMode
 */
@@ -157,109 +160,42 @@ rserr_t GLimp_SetMode( int *pwidth, int *pheight, int mode, qboolean fullscreen 
 	// destroy the existing window
 	if (glw_state.hWnd)
 	{
-		GLimp_Shutdown ();
+		//GLimp_Shutdown ();
+		VID_DestroyWindow ();
 	}
 
-	// do a CDS if needed
 	if ( fullscreen )
 	{
-		DEVMODE dm;
+		// pull desktop resolution.
+		HWND hDesktopWnd = GetDesktopWindow();
+		HDC  hDesktopDC  = GetDC( hDesktopWnd );
+
+		//int desktop_bits   = GetDeviceCaps( hDesktopDC, BITSPIXEL );
+		int desktop_width  = GetDeviceCaps( hDesktopDC, HORZRES   );
+		int desktop_height = GetDeviceCaps( hDesktopDC, VERTRES   );
+
+		ReleaseDC( 0, hDesktopDC );
 
 		ri.Con_Printf( PRINT_ALL, "...attempting fullscreen\n" );
 
-		memset( &dm, 0, sizeof( dm ) );
+		ri.Con_Printf( PRINT_ALL, "...using desktop display width of %d\n", desktop_width );
+		ri.Con_Printf( PRINT_ALL, "...using desktop display height of %d\n", desktop_height );
 
-		dm.dmSize = sizeof( dm );
+		*pwidth = desktop_width;
+		*pheight = desktop_height;
 
-		dm.dmPelsWidth  = width;
-		dm.dmPelsHeight = height;
-		dm.dmFields     = DM_PELSWIDTH | DM_PELSHEIGHT;
+		gl_state.fullscreen = true;
 
-		if ( gl_bitdepth->value != 0 )
-		{
-			dm.dmBitsPerPel = gl_bitdepth->value;
-			dm.dmFields |= DM_BITSPERPEL;
-			ri.Con_Printf( PRINT_ALL, "...using gl_bitdepth of %d\n", ( int ) gl_bitdepth->value );
-		}
-		else
-		{
-			HDC hdc = GetDC( NULL );
-			int bitspixel = GetDeviceCaps( hdc, BITSPIXEL );
+		ri.Con_Printf( PRINT_ALL, "ok\n" );
 
-			ri.Con_Printf( PRINT_ALL, "...using desktop display depth of %d\n", bitspixel );
+		if ( !VID_CreateWindow (desktop_width, desktop_height, true) )
+			return rserr_invalid_mode;
 
-			ReleaseDC( 0, hdc );
-		}
-
-		ri.Con_Printf( PRINT_ALL, "...calling CDS: " );
-		if ( ChangeDisplaySettings( &dm, CDS_FULLSCREEN ) == DISP_CHANGE_SUCCESSFUL )
-		{
-			*pwidth = width;
-			*pheight = height;
-
-			gl_state.fullscreen = true;
-
-			ri.Con_Printf( PRINT_ALL, "ok\n" );
-
-			if ( !VID_CreateWindow (width, height, true) )
-				return rserr_invalid_mode;
-
-			return rserr_ok;
-		}
-		else
-		{
-			*pwidth = width;
-			*pheight = height;
-
-			ri.Con_Printf( PRINT_ALL, "failed\n" );
-
-			ri.Con_Printf( PRINT_ALL, "...calling CDS assuming dual monitors:" );
-
-			dm.dmPelsWidth = width * 2;
-			dm.dmPelsHeight = height;
-			dm.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT;
-
-			if ( gl_bitdepth->value != 0 )
-			{
-				dm.dmBitsPerPel = gl_bitdepth->value;
-				dm.dmFields |= DM_BITSPERPEL;
-			}
-
-			/*
-			** our first CDS failed, so maybe we're running on some weird dual monitor
-			** system 
-			*/
-			if ( ChangeDisplaySettings( &dm, CDS_FULLSCREEN ) != DISP_CHANGE_SUCCESSFUL )
-			{
-				ri.Con_Printf( PRINT_ALL, " failed\n" );
-
-				ri.Con_Printf( PRINT_ALL, "...setting windowed mode\n" );
-
-				ChangeDisplaySettings( 0, 0 );
-
-				*pwidth = width;
-				*pheight = height;
-				gl_state.fullscreen = false;
-				if ( !VID_CreateWindow (width, height, false) )
-					return rserr_invalid_mode;
-				return rserr_invalid_fullscreen;
-			}
-			else
-			{
-				ri.Con_Printf( PRINT_ALL, " ok\n" );
-				if ( !VID_CreateWindow (width, height, true) )
-					return rserr_invalid_mode;
-
-				gl_state.fullscreen = true;
-				return rserr_ok;
-			}
-		}
+		return rserr_ok;
 	}
 	else
 	{
 		ri.Con_Printf( PRINT_ALL, "...setting windowed mode\n" );
-
-		ChangeDisplaySettings( 0, 0 );
 
 		*pwidth = width;
 		*pheight = height;
@@ -278,29 +214,12 @@ rserr_t GLimp_SetMode( int *pwidth, int *pheight, int mode, qboolean fullscreen 
 ** subsystem.  Under OpenGL this means NULLing out the current DC and
 ** HGLRC, deleting the rendering context, and releasing the DC acquired
 ** for the window.  The state structure is also nulled out.
+** At the end nulls out all the proc pointers.
 **
 */
 void GLimp_Shutdown( void )
 {
-	if ( qwglMakeCurrent && !qwglMakeCurrent( NULL, NULL ) )
-		ri.Con_Printf( PRINT_ALL, "ref_gl::R_Shutdown() - wglMakeCurrent failed\n");
-	if ( glw_state.hGLRC )
-	{
-		if (  qwglDeleteContext && !qwglDeleteContext( glw_state.hGLRC ) )
-			ri.Con_Printf( PRINT_ALL, "ref_gl::R_Shutdown() - wglDeleteContext failed\n");
-		glw_state.hGLRC = NULL;
-	}
-	if (glw_state.hDC)
-	{
-		if ( !ReleaseDC( glw_state.hWnd, glw_state.hDC ) )
-			ri.Con_Printf( PRINT_ALL, "ref_gl::R_Shutdown() - ReleaseDC failed\n" );
-		glw_state.hDC   = NULL;
-	}
-	if (glw_state.hWnd)
-	{
-		DestroyWindow (	glw_state.hWnd );
-		glw_state.hWnd = NULL;
-	}
+	VID_DestroyWindow();
 
 	if ( glw_state.log_fp )
 	{
@@ -308,15 +227,17 @@ void GLimp_Shutdown( void )
 		glw_state.log_fp = 0;
 	}
 
-	UnregisterClass (WINDOW_CLASS_NAME, glw_state.hInstance);
+	#define QGLFN(fn,pfn) q##fn = NULL;
+	#include "../ref_gl/qglfn.h"
+	#undef QGLFN
 
-	if ( gl_state.fullscreen )
+	qwglSwapIntervalEXT        	 = NULL;
+
+	if ( glw_state.hInstance )
 	{
-		ChangeDisplaySettings( 0, 0 );
-		gl_state.fullscreen = false;
+		UnregisterClass (GLW_WINDOW_CLASS_NAME, glw_state.hInstance);
 	}
 }
-
 
 /*
 ** GLimp_Init
@@ -324,46 +245,53 @@ void GLimp_Shutdown( void )
 ** This routine is responsible for initializing the OS specific portions
 ** of OpenGL.  Under Win32 this means dealing with the pixelformats and
 ** doing the wgl interface stuff.
+** This is also responsible for binding our qgl function pointers to 
+** the appropriate GL stuff.  In Windows this means doing a 
+** bunch of calls to gwglGetProcAddress or GetProcAddress.
 */
 qboolean GLimp_Init( void *hinstance, void *wndproc )
 {
-#define OSR2_BUILD_NUMBER 1111
+	WNDCLASS wc;
 
-	OSVERSIONINFO	vinfo;
+	glw_state.hInstance = ( HINSTANCE ) hinstance;
+	glw_state.wndproc   = ( WNDPROC ) wndproc;
 
-	vinfo.dwOSVersionInfoSize = sizeof(vinfo);
+	// Register the window class
+	wc.style         = 0;
+	//wc.lpfnWndProc   = (WNDPROC)wndproc;
+	wc.lpfnWndProc   = GLimp_WndProc;
+	wc.cbClsExtra    = 0;
+	wc.cbWndExtra    = 0;
+	wc.hInstance     = ( HINSTANCE ) hinstance;
+	wc.hIcon         = 0;
+	wc.hCursor       = LoadCursor (NULL,IDC_ARROW);
+	wc.hbrBackground = (void *)COLOR_GRAYTEXT;
+	wc.lpszMenuName  = 0;
+	wc.lpszClassName = GLW_WINDOW_CLASS_NAME;
 
-	glw_state.allowdisplaydepthchange = false;
-
-	if ( GetVersionEx( &vinfo) )
+	if ( !RegisterClass (&wc) )
 	{
-		if ( vinfo.dwMajorVersion > 4 )
-		{
-			glw_state.allowdisplaydepthchange = true;
-		}
-		else if ( vinfo.dwMajorVersion == 4 )
-		{
-			if ( vinfo.dwPlatformId == VER_PLATFORM_WIN32_NT )
-			{
-				glw_state.allowdisplaydepthchange = true;
-			}
-			else if ( vinfo.dwPlatformId == VER_PLATFORM_WIN32_WINDOWS )
-			{
-				if ( LOWORD( vinfo.dwBuildNumber ) >= OSR2_BUILD_NUMBER )
-				{
-					glw_state.allowdisplaydepthchange = true;
-				}
-			}
-		}
-	}
-	else
-	{
-		ri.Con_Printf( PRINT_ALL, "GLimp_Init() - GetVersionEx failed\n" );
+		ri.Sys_Error (ERR_FATAL, "Couldn't register window class");
 		return false;
 	}
 
-	glw_state.hInstance = ( HINSTANCE ) hinstance;
-	glw_state.wndproc = wndproc;
+	#define QGLFN(fn,pfn) q##fn = (pfn)GetProcAddress( glw_state.hinstOpenGL, #fn ); if ( !q##fn ) { ri.Con_Printf( PRINT_ALL, "GLimp_Init() - Loading %s failed\n", #fn ); }
+	#include "../ref_gl/qglfn.h"
+	#undef QGLFN
+
+	#define GPA( a ) GetProcAddress( glw_state.hinstOpenGL, a )
+	#pragma warning (disable : 4113 4133 4047 )
+
+	qwglSwapIntervalEXT          = NULL;
+
+	qglColorTableEXT             = NULL;
+
+	#pragma warning (default : 4113 4133 4047 )
+
+	// !! Focce these off as their entry points are currently not loaded (need to be loaded over wglGetProcAddress after context creation).
+	ri.Cvar_Set( "gl_vertex_arrays", "0" );
+	ri.Cvar_Set( "gl_ext_multitexture", "0" );
+	ri.Cvar_Set( "gl_ext_pointparameters", "0" );
 
 	return true;
 }
@@ -411,14 +339,6 @@ qboolean GLimp_InitGL (void)
 	}
 
 	/*
-	** figure out if we're running on a minidriver or not
-	*/
-	if ( strstr( gl_driver->string, "opengl32" ) != 0 )
-		glw_state.minidriver = false;
-	else
-		glw_state.minidriver = true;
-
-	/*
 	** Get a DC for the specified window
 	*/
 	if ( glw_state.hDC != NULL )
@@ -430,48 +350,17 @@ qboolean GLimp_InitGL (void)
 		return false;
 	}
 
-	if ( glw_state.minidriver )
+	if ( ( pixelformat = ChoosePixelFormat( glw_state.hDC, &pfd)) == 0 )
 	{
-		if ( (pixelformat = qwglChoosePixelFormat( glw_state.hDC, &pfd)) == 0 )
-		{
-			ri.Con_Printf (PRINT_ALL, "GLimp_Init() - qwglChoosePixelFormat failed\n");
-			return false;
-		}
-		if ( qwglSetPixelFormat( glw_state.hDC, pixelformat, &pfd) == FALSE )
-		{
-			ri.Con_Printf (PRINT_ALL, "GLimp_Init() - qwglSetPixelFormat failed\n");
-			return false;
-		}
-		qwglDescribePixelFormat( glw_state.hDC, pixelformat, sizeof( pfd ), &pfd );
+		ri.Con_Printf (PRINT_ALL, "GLimp_Init() - ChoosePixelFormat failed\n");
+		return false;
 	}
-	else
+	if ( SetPixelFormat( glw_state.hDC, pixelformat, &pfd) == FALSE )
 	{
-		if ( ( pixelformat = ChoosePixelFormat( glw_state.hDC, &pfd)) == 0 )
-		{
-			ri.Con_Printf (PRINT_ALL, "GLimp_Init() - ChoosePixelFormat failed\n");
-			return false;
-		}
-		if ( SetPixelFormat( glw_state.hDC, pixelformat, &pfd) == FALSE )
-		{
-			ri.Con_Printf (PRINT_ALL, "GLimp_Init() - SetPixelFormat failed\n");
-			return false;
-		}
-		DescribePixelFormat( glw_state.hDC, pixelformat, sizeof( pfd ), &pfd );
-
-		if ( !( pfd.dwFlags & PFD_GENERIC_ACCELERATED ) )
-		{
-			extern cvar_t *gl_allow_software;
-
-			if ( gl_allow_software->value )
-				glw_state.mcd_accelerated = true;
-			else
-				glw_state.mcd_accelerated = false;
-		}
-		else
-		{
-			glw_state.mcd_accelerated = true;
-		}
+		ri.Con_Printf (PRINT_ALL, "GLimp_Init() - SetPixelFormat failed\n");
+		return false;
 	}
+	DescribePixelFormat( glw_state.hDC, pixelformat, sizeof( pfd ), &pfd );
 
 	/*
 	** report if stereo is desired but unavailable
@@ -487,23 +376,17 @@ qboolean GLimp_InitGL (void)
 	** startup the OpenGL subsystem by creating a context and making
 	** it current
 	*/
-	if ( ( glw_state.hGLRC = qwglCreateContext( glw_state.hDC ) ) == 0 )
+	if ( ( glw_state.hGLRC = wglCreateContext( glw_state.hDC ) ) == 0 )
 	{
-		ri.Con_Printf (PRINT_ALL, "GLimp_Init() - qwglCreateContext failed\n");
+		ri.Con_Printf (PRINT_ALL, "GLimp_Init() - wglCreateContext failed\n");
 
 		goto fail;
 	}
 
-    if ( !qwglMakeCurrent( glw_state.hDC, glw_state.hGLRC ) )
+    if ( !wglMakeCurrent( glw_state.hDC, glw_state.hGLRC ) )
 	{
-		ri.Con_Printf (PRINT_ALL, "GLimp_Init() - qwglMakeCurrent failed\n");
+		ri.Con_Printf (PRINT_ALL, "GLimp_Init() - wglMakeCurrent failed\n");
 
-		goto fail;
-	}
-
-	if ( !VerifyDriver() )
-	{
-		ri.Con_Printf( PRINT_ALL, "GLimp_Init() - no hardware acceleration detected\n" );
 		goto fail;
 	}
 
@@ -517,7 +400,7 @@ qboolean GLimp_InitGL (void)
 fail:
 	if ( glw_state.hGLRC )
 	{
-		qwglDeleteContext( glw_state.hGLRC );
+		wglDeleteContext( glw_state.hGLRC );
 		glw_state.hGLRC = NULL;
 	}
 
@@ -534,15 +417,10 @@ fail:
 */
 void GLimp_BeginFrame( float camera_separation )
 {
-	if ( gl_bitdepth->modified )
-	{
-		if ( gl_bitdepth->value != 0 && !glw_state.allowdisplaydepthchange )
-		{
-			ri.Cvar_SetValue( "gl_bitdepth", 0 );
-			ri.Con_Printf( PRINT_ALL, "gl_bitdepth requires Win95 OSR2.x or WinNT 4.x\n" );
-		}
-		gl_bitdepth->modified = false;
-	}
+	//if ( gl_bitdepth->modified )
+	//{
+		//gl_bitdepth->modified = false;
+	//}
 
 	if ( camera_separation < 0 && gl_state.stereo_enabled )
 	{
@@ -574,7 +452,7 @@ void GLimp_EndFrame (void)
 
 	if ( stricmp( gl_drawbuffer->string, "GL_BACK" ) == 0 )
 	{
-		if ( !qwglSwapBuffers( glw_state.hDC ) )
+		if ( !SwapBuffers( glw_state.hDC ) )
 			ri.Sys_Error( ERR_FATAL, "GLimp_EndFrame() - SwapBuffers() failed!\n" );
 	}
 }
@@ -594,4 +472,18 @@ void GLimp_AppActivate( qboolean active )
 		if ( vid_fullscreen->value )
 			ShowWindow( glw_state.hWnd, SW_MINIMIZE );
 	}
+}
+
+/*
+** GLimp_WndProc
+**
+** GLimp side hook into the WndProc.
+**
+*/
+LONG WINAPI GLimp_WndProc( HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam )
+{
+	if ( glw_state.wndproc )
+		return glw_state.wndproc( hWnd, uMsg, wParam, lParam );
+	else
+		return DefWindowProc( hWnd, uMsg, wParam, lParam );
 }

@@ -1,4 +1,4 @@
-// r_misc.c
+// r_misc.c -- modified by Sebastian Kaufel 2026
 
 #include "gl_local.h"
 
@@ -186,7 +186,7 @@ void GL_SetDefaultState( void )
 
 	GL_TexEnv( GL_REPLACE );
 
-	if ( qglPointParameterfEXT )
+	if ( gl_ext_pointparameters->value )
 	{
 		float attenuations[3];
 
@@ -195,9 +195,9 @@ void GL_SetDefaultState( void )
 		attenuations[2] = gl_particle_att_c->value;
 
 		qglEnable( GL_POINT_SMOOTH );
-		qglPointParameterfEXT( GL_POINT_SIZE_MIN_EXT, gl_particle_min_size->value );
-		qglPointParameterfEXT( GL_POINT_SIZE_MAX_EXT, gl_particle_max_size->value );
-		qglPointParameterfvEXT( GL_DISTANCE_ATTENUATION_EXT, attenuations );
+		qglPointParameterf( GL_POINT_SIZE_MIN, gl_particle_min_size->value );
+		qglPointParameterf( GL_POINT_SIZE_MAX, gl_particle_max_size->value );
+		qglPointParameterfv( GL_POINT_DISTANCE_ATTENUATION, attenuations );
 	}
 
 	if ( qglColorTableEXT && gl_ext_palettedtexture->value )

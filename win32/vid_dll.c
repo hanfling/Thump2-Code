@@ -459,30 +459,29 @@ void VID_Front_f( void )
 */
 typedef struct vidmode_s
 {
-	const char *description;
-	int         width, height;
-	int         mode;
+	int width, height;
 } vidmode_t;
 
 vidmode_t vid_modes[] =
 {
-	{ "Mode 0: 320x240",   320, 240,   0 },
-	{ "Mode 1: 400x300",   400, 300,   1 },
-	{ "Mode 2: 512x384",   512, 384,   2 },
-	{ "Mode 3: 640x480",   640, 480,   3 },
-	{ "Mode 4: 800x600",   800, 600,   4 },
-	{ "Mode 5: 960x720",   960, 720,   5 },
-	{ "Mode 6: 1024x768",  1024, 768,  6 },
-	{ "Mode 7: 1152x864",  1152, 864,  7 },
-	{ "Mode 8: 1280x960",  1280, 960, 8 },
-	{ "Mode 9: 1600x1200", 1600, 1200, 9 },
-	{ "Mode 10: 2048x1536", 2048, 1536, 10 },
-#if 1 // Additional hardcoded resolutions as a stopgap. --han
-	{ "Mode 11: 1600x900", 1600, 900, 11 },
-	{ "Mode 12: 1920x1080", 1920, 1080, 12 },
-	{ "Mode 13: 1920x1200", 1920, 1200, 13 },
-	{ "Mode 14: 3840x2160", 3840, 2160, 14 }
-#endif
+	{  640,  480 },
+	{  800,  600 },
+	{ 1024,  768 },
+	{ 1280,  720 }, // HD
+	{ 1280,  800 }, // WXGA
+	{ 1280,  960 },
+	{ 1280, 1024 }, // SXGA
+	{ 1440,  900 }, // WXGA+
+	{ 1600,  900 }, // HD+
+	{ 1600, 1200 },
+	{ 1680, 1050 }, // WSXGA+
+	{ 1920, 1080 }, // FHD
+	{ 1920, 1200 }, // WUXGA
+	{ 2560, 1440 }, // QHD
+	{ 2560, 1600 }, // WQXGA
+	{ 2880, 1800 }, // WQXGA+
+	{ 3840, 2160 }, // 4K
+	{ 3840, 2400 }  // WQUXGA
 };
 
 qboolean VID_GetModeInfo( int *width, int *height, int mode )
@@ -709,26 +708,6 @@ void VID_Init (void)
 	Cmd_AddCommand ("vid_restart", VID_Restart_f);
 	Cmd_AddCommand ("vid_front", VID_Front_f);
 
-	/*
-	** this is a gross hack but necessary to clamp the mode for 3Dfx
-	*/
-#if 0
-	{
-		cvar_t *gl_driver = Cvar_Get( "gl_driver", "opengl32", 0 );
-		cvar_t *gl_mode = Cvar_Get( "gl_mode", "3", 0 );
-
-		if ( stricmp( gl_driver->string, "3dfxgl" ) == 0 )
-		{
-			Cvar_SetValue( "gl_mode", 3 );
-			viddef.width  = 640;
-			viddef.height = 480;
-		}
-	}
-#endif
-
-	/* Disable the 3Dfx splash screen */
-	putenv("FX_GLIDE_NO_SPLASH=0");
-		
 	/* Start the graphics mode and load refresh DLL */
 	VID_CheckChanges();
 }

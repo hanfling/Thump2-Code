@@ -51,7 +51,7 @@ void GL_SetTexturePalette( unsigned palette[256] )
 
 void GL_EnableMultitexture( qboolean enable )
 {
-	if ( !qglSelectTextureSGIS && !qglActiveTextureARB )
+	if ( !gl_ext_multitexture->value )
 		return;
 
 	if ( enable )
@@ -72,35 +72,17 @@ void GL_EnableMultitexture( qboolean enable )
 
 void GL_SelectTexture( GLenum texture )
 {
-	int tmu;
-
-	if ( !qglSelectTextureSGIS && !qglActiveTextureARB )
-		return;
-
-	if ( texture == GL_TEXTURE0 )
+	if ( gl_ext_multitexture->value )
 	{
-		tmu = 0;
-	}
-	else
-	{
-		tmu = 1;
-	}
+		int tmu = texture == GL_TEXTURE0 ? 0 : 1;
 
-	if ( tmu == gl_state.currenttmu )
-	{
-		return;
-	}
+		if ( tmu != gl_state.currenttmu )
+		{
+			gl_state.currenttmu = tmu;
 
-	gl_state.currenttmu = tmu;
-
-	if ( qglSelectTextureSGIS )
-	{
-		qglSelectTextureSGIS( texture );
-	}
-	else if ( qglActiveTextureARB )
-	{
-		qglActiveTextureARB( texture );
-		qglClientActiveTextureARB( texture );
+			qglActiveTexture( texture );
+			qglClientActiveTexture( texture );
+		}
 	}
 }
 
@@ -960,12 +942,8 @@ qboolean GL_Upload32 (unsigned *data, int width, int height,  qboolean mipmap)
 
 	for (scaled_width = 1 ; scaled_width < width ; scaled_width<<=1)
 		;
-	if (gl_round_down->value && scaled_width > width && mipmap)
-		scaled_width >>= 1;
 	for (scaled_height = 1 ; scaled_height < height ; scaled_height<<=1)
 		;
-	if (gl_round_down->value && scaled_height > height && mipmap)
-		scaled_height >>= 1;
 
 	// let people sample down the world textures for speed
 	if (mipmap)
@@ -1511,10 +1489,10 @@ void	GL_InitImages (void)
 			ri.Sys_Error( ERR_FATAL, "Couldn't load pics/16to8.pcx");
 	}
 
-	if ( gl_config.renderer & ( GL_RENDERER_VOODOO | GL_RENDERER_VOODOO2 ) )
-	{
-		g = 1.0F;
-	}
+	//if ( gl_config.renderer & ( GL_RENDERER_VOODOO | GL_RENDERER_VOODOO2 ) )
+	//{
+		//g = 1.0F;
+	//}
 
 	for ( i = 0; i < 256; i++ )
 	{

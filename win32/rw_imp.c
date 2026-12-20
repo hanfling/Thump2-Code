@@ -1,5 +1,5 @@
 /*
-** RW_IMP.C
+** rw_imp.c -- modified by Sebastian Kaufel 2026
 **
 ** This file contains ALL Win32 specific stuff having to do with the
 ** software refresh.  When a port is being made the following functions
@@ -21,8 +21,6 @@ swwstate_t sww_state;
 /*
 ** VID_CreateWindow
 */
-#define	WINDOW_CLASS_NAME "Quake 2"
-
 void VID_CreateWindow( int width, int height, int stylebits )
 {
 	WNDCLASS		wc;
@@ -50,7 +48,7 @@ void VID_CreateWindow( int width, int height, int stylebits )
     wc.hCursor       = LoadCursor (NULL,IDC_ARROW);
 	wc.hbrBackground = (void *)COLOR_GRAYTEXT;
     wc.lpszMenuName  = 0;
-    wc.lpszClassName = WINDOW_CLASS_NAME;
+    wc.lpszClassName = RW_WINDOW_CLASS_NAME;
 
     if (!RegisterClass (&wc) )
 		ri.Sys_Error (ERR_FATAL, "Couldn't register window class");
@@ -69,8 +67,8 @@ void VID_CreateWindow( int width, int height, int stylebits )
 
 	sww_state.hWnd = CreateWindowEx (
 		exstyle,
-		 WINDOW_CLASS_NAME,
-		 "Quake 2",
+		 RW_WINDOW_CLASS_NAME,
+		 WINDOW_TITLE,
 		 stylebits,
 		 x, y, w, h,
 		 NULL,
@@ -120,7 +118,7 @@ static qboolean SWimp_InitGraphics( qboolean fullscreen )
 	SWimp_Shutdown ();
 
 	// create a new window
-	VID_CreateWindow (vid.width, vid.height, WINDOW_STYLE);
+	VID_CreateWindow (vid.width, vid.height, RW_WINDOW_STYLE);
 
 	// initialize the appropriate subsystem
 	if ( !fullscreen )
@@ -294,7 +292,7 @@ rserr_t SWimp_SetMode( int *pwidth, int *pheight, int mode, qboolean fullscreen 
 		if ( retval == rserr_invalid_fullscreen ||
 			 ( retval == rserr_ok && !fullscreen ) )
 		{
-			SetWindowLong( sww_state.hWnd, GWL_STYLE, WINDOW_STYLE );
+			SetWindowLong( sww_state.hWnd, GWL_STYLE, RW_WINDOW_STYLE );
 		}
 	}
 #endif
@@ -349,7 +347,7 @@ void SWimp_Shutdown( void )
 		ShowWindow( sww_state.hWnd, SW_SHOWNORMAL );	// prevents leaving empty slots in the taskbar
 		DestroyWindow (sww_state.hWnd);
 		sww_state.hWnd = NULL;
-		UnregisterClass (WINDOW_CLASS_NAME, sww_state.hInstance);
+		UnregisterClass (RW_WINDOW_CLASS_NAME, sww_state.hInstance);
 	}
 }
 

@@ -1,4 +1,4 @@
-// gl_mesh.c: triangle model functions
+// gl_mesh.c: triangle model functions -- modified by Sebastian Kaufel 2026
 
 #include "gl_local.h"
 
@@ -163,9 +163,6 @@ void GL_DrawAliasFrameLerp (dmdl_t *paliashdr, float backlerp)
 			}
 		}
 
-		if ( qglLockArraysEXT != 0 )
-			qglLockArraysEXT( 0, paliashdr->num_xyz );
-
 		while (1)
 		{
 			// get the vertex count and primitive type
@@ -214,9 +211,6 @@ void GL_DrawAliasFrameLerp (dmdl_t *paliashdr, float backlerp)
 			}
 			qglEnd ();
 		}
-
-		if ( qglUnlockArraysEXT != 0 )
-			qglUnlockArraysEXT();
 	}
 	else
 	{

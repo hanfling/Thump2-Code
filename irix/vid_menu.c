@@ -1,3 +1,5 @@
+// vid_menu.c -- modified by Sebastian Kaufel 2026
+
 #include "../client/client.h"
 #include "../client/qmenu.h"
 
@@ -229,16 +231,6 @@ void VID_MenuInit( void )
 	{
 		s_current_menu_index = OPENGL_MENU;
 		s_ref_list[s_current_menu_index].curvalue = REF_OPENGL;
-#if 0
-		if ( strcmp( gl_driver->string, "3dfxgl" ) == 0 )
-			s_ref_list[s_current_menu_index].curvalue = REF_3DFX;
-		else if ( strcmp( gl_driver->string, "pvrgl" ) == 0 )
-			s_ref_list[s_current_menu_index].curvalue = REF_POWERVR;
-		else if ( strcmp( gl_driver->string, "opengl32" ) == 0 )
-			s_ref_list[s_current_menu_index].curvalue = REF_OPENGL;
-		else
-			s_ref_list[s_current_menu_index].curvalue = REF_VERITE;
-#endif
 	}
 
 	s_software_menu.x = viddef.width * 0.50;

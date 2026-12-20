@@ -1,8 +1,13 @@
+// rw_win.h -- modified by Sebastian Kaufel 2026
+
 #ifndef __RW_WIN_H__
 #define __RW_WIN_H__
 
 #include <windows.h>
 #include <ddraw.h>
+
+#define	RW_WINDOW_CLASS_NAME "Quake 2 - RW"
+#define RW_WINDOW_STYLE (WS_OVERLAPPED|WS_BORDER|WS_CAPTION|WS_VISIBLE)
 
 typedef struct
 {

@@ -1,4 +1,4 @@
-// winquake.h: Win32-specific Quake header file
+// winquake.h: Win32-specific Quake header file -- modified by Sebastian Kaufel 2026
 
 #pragma warning( disable : 4229 )  // mgraph gets this
 
@@ -6,7 +6,7 @@
 
 #include <dsound.h>
 
-#define	WINDOW_STYLE	(WS_OVERLAPPED|WS_BORDER|WS_CAPTION|WS_VISIBLE)
+#define WINDOW_TITLE "Quake 2"
 
 extern	HINSTANCE	global_hInstance;
 

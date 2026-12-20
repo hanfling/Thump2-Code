@@ -53,7 +53,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=xilink6.exe
 # ADD BASE LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /subsystem:windows /dll /machine:I386
-# ADD LINK32 kernel32.lib user32.lib gdi32.lib winmm.lib /nologo /subsystem:windows /dll /machine:I386 /out:"..\..\ref_gl.dll"
+# ADD LINK32 kernel32.lib user32.lib gdi32.lib winmm.lib opengl32.lib /nologo /subsystem:windows /dll /machine:I386 /out:"..\..\ref_gl.dll"
 # SUBTRACT LINK32 /incremental:yes /debug
 
 !ELSEIF  "$(CFG)" == "ref_gl - Win32 Debug"
@@ -80,7 +80,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=xilink6.exe
 # ADD BASE LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /subsystem:windows /dll /debug /machine:I386
-# ADD LINK32 kernel32.lib user32.lib gdi32.lib winmm.lib /nologo /subsystem:windows /dll /incremental:no /map /debug /machine:I386 /out:"..\..\ref_gl.dll"
+# ADD LINK32 kernel32.lib user32.lib gdi32.lib winmm.lib opengl32.lib /nologo /subsystem:windows /dll /incremental:no /map /debug /machine:I386 /out:"..\..\ref_gl.dll"
 # SUBTRACT LINK32 /profile
 
 !ENDIF 
@@ -186,7 +186,7 @@ SOURCE=.\qgl.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\qmenu.h
+SOURCE=.\qglfn.h
 # End Source File
 # Begin Source File
 

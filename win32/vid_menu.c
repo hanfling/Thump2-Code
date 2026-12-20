@@ -4,10 +4,7 @@
 #include "../client/qmenu.h"
 
 #define REF_SOFT	0
-#define REF_OPENGL	1
-#define REF_3DFX	2
-#define REF_POWERVR	3
-#define REF_VERITE	4
+#define REF_OPENGL32	1
 
 extern cvar_t *vid_ref;
 extern cvar_t *vid_fullscreen;
@@ -15,7 +12,6 @@ extern cvar_t *vid_gamma;
 extern cvar_t *scr_viewsize;
 
 static cvar_t *gl_mode;
-static cvar_t *gl_driver;
 static cvar_t *gl_picmip;
 static cvar_t *gl_ext_palettedtexture;
 static cvar_t *gl_finish;
@@ -24,6 +20,7 @@ static cvar_t *sw_mode;
 static cvar_t *sw_stipplealpha;
 
 extern void M_ForceMenuOff( void );
+extern qboolean VID_GetModeInfo( int *width, int *height, int mode );
 
 /*
 ====================================================================
@@ -128,21 +125,8 @@ static void ApplyChanges( void *unused )
 	case REF_SOFT:
 		Cvar_Set( "vid_ref", "soft" );
 		break;
-	case REF_OPENGL:
+	case REF_OPENGL32:
 		Cvar_Set( "vid_ref", "gl" );
-		Cvar_Set( "gl_driver", "opengl32" );
-		break;
-	case REF_3DFX:
-		Cvar_Set( "vid_ref", "gl" );
-		Cvar_Set( "gl_driver", "3dfxgl" );
-		break;
-	case REF_POWERVR:
-		Cvar_Set( "vid_ref", "gl" );
-		Cvar_Set( "gl_driver", "pvrgl" );
-		break;
-	case REF_VERITE:
-		Cvar_Set( "vid_ref", "gl" );
-		Cvar_Set( "gl_driver", "veritegl" );
 		break;
 	}
 
@@ -155,25 +139,7 @@ static void ApplyChanges( void *unused )
 		if ( vid_gamma->modified )
 		{
 			vid_ref->modified = true;
-			if ( stricmp( gl_driver->string, "3dfxgl" ) == 0 )
-			{
-				char envbuffer[1024];
-				float g;
-
-				vid_ref->modified = true;
-
-				g = 2.00 * ( 0.8 - ( vid_gamma->value - 0.5 ) ) + 1.0F;
-				Com_sprintf( envbuffer, sizeof(envbuffer), "SSTV2_GAMMA=%f", g );
-				putenv( envbuffer );
-				Com_sprintf( envbuffer, sizeof(envbuffer), "SST_GAMMA=%f", g );
-				putenv( envbuffer );
-
-				vid_gamma->modified = false;
-			}
 		}
-
-		if ( gl_driver->modified )
-			vid_ref->modified = true;
 	}
 
 	M_ForceMenuOff();
@@ -191,34 +157,13 @@ static void CancelChanges( void *unused )
 */
 void VID_MenuInit( void )
 {
-	static const char *resolutions[] = 
-	{
-		"[320 240  ]",
-		"[400 300  ]",
-		"[512 384  ]",
-		"[640 480  ]",
-		"[800 600  ]",
-		"[960 720  ]",
-		"[1024 768 ]",
-		"[1152 864 ]",
-		"[1280 960 ]",
-		"[1600 1200]",
-		"[2048 1536]",
-#if 1 // Additional hardcoded resolutions as a stopgap. --han
-		"[1600 900]",
-		"[1920 1080]",
-		"[1920 1200]",
-		"[3840 2160]",
-#endif
-		0
-	};
+	int mode, mode_num, mode_width, mode_height;
+
+	char **resolutions;
 	static const char *refs[] =
 	{
-		"[software      ]",
-		"[default OpenGL]",
-		"[3Dfx OpenGL   ]",
-		"[PowerVR OpenGL]",
-//		"[Rendition OpenGL]",
+		"software",
+		"opengl",
 		0
 	};
 	static const char *yesno_names[] =
@@ -227,14 +172,24 @@ void VID_MenuInit( void )
 		"yes",
 		0
 	};
+
 	int i;
 
-	if ( !gl_driver )
-		gl_driver = Cvar_Get( "gl_driver", "opengl32", 0 );
+	for ( mode_num = 0; VID_GetModeInfo( &mode_width, &mode_height,mode_num ); mode_num++ )
+		;
+	resolutions = malloc((mode_num+1)*sizeof(char *));
+	for ( mode = 0; mode < mode_num; mode++ )
+	{
+		VID_GetModeInfo( &mode_width, &mode_height, mode );
+		resolutions[mode] = malloc(32*sizeof(char));
+		sprintf( resolutions[mode], "%ix%i", mode_width, mode_height );
+	}
+	resolutions[mode_num] = 0;
+
 	if ( !gl_picmip )
 		gl_picmip = Cvar_Get( "gl_picmip", "0", 0 );
 	if ( !gl_mode )
-		gl_mode = Cvar_Get( "gl_mode", "3", 0 );
+		gl_mode = Cvar_Get( "gl_mode", "0", 0 );
 	if ( !sw_mode )
 		sw_mode = Cvar_Get( "sw_mode", "0", 0 );
 	if ( !gl_ext_palettedtexture )
@@ -262,15 +217,7 @@ void VID_MenuInit( void )
 	else if ( strcmp( vid_ref->string, "gl" ) == 0 )
 	{
 		s_current_menu_index = OPENGL_MENU;
-		if ( strcmp( gl_driver->string, "3dfxgl" ) == 0 )
-			s_ref_list[s_current_menu_index].curvalue = REF_3DFX;
-		else if ( strcmp( gl_driver->string, "pvrgl" ) == 0 )
-			s_ref_list[s_current_menu_index].curvalue = REF_POWERVR;
-		else if ( strcmp( gl_driver->string, "opengl32" ) == 0 )
-			s_ref_list[s_current_menu_index].curvalue = REF_OPENGL;
-		else
-//			s_ref_list[s_current_menu_index].curvalue = REF_VERITE;
-			s_ref_list[s_current_menu_index].curvalue = REF_OPENGL;
+		s_ref_list[s_current_menu_index].curvalue = REF_OPENGL32;
 	}
 
 	s_software_menu.x = viddef.width * 0.50;
