@@ -1,6 +1,8 @@
 
 #include "g_local.h"
 
+#define FAKE_SAVE_FUNCTION_POINTER 3
+
 field_t fields[] = {
 	{"classname", FOFS(classname), F_LSTRING},
 	{"origin", FOFS(s.origin), F_VECTOR},
@@ -600,7 +602,7 @@ void WriteLevel (char *filename)
 	fwrite (&i, sizeof(i), 1, f);
 
 	// write out a function pointer for checking
-	base = (void *)InitGame;
+	base = (void *)FAKE_SAVE_FUNCTION_POINTER;
 	fwrite (&base, sizeof(base), 1, f);
 
 	// write out level_locals_t
@@ -668,7 +670,7 @@ void ReadLevel (char *filename)
 
 	// check function pointer base address
 	fread (&base, sizeof(base), 1, f);
-	if (base != (void *)InitGame)
+	if (base != (void *)FAKE_SAVE_FUNCTION_POINTER)
 	{
 		fclose (f);
 		gi.error ("ReadLevel: function pointers have moved");
