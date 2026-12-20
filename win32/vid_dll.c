@@ -15,12 +15,6 @@ refexport_t	re;
 
 cvar_t *win_noalttab;
 
-#ifndef WM_MOUSEWHEEL
-#define WM_MOUSEWHEEL (WM_MOUSELAST+1)  // message that will be supported by the OS 
-#endif
-
-static UINT MSH_MOUSEWHEEL;
-
 // Console variables that we need to access from this module
 cvar_t		*vid_gamma;
 cvar_t		*vid_ref;			// Name of Refresh DLL loaded
@@ -42,6 +36,8 @@ LONG WINAPI MainWndProc( HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam );
 static qboolean s_alttab_disabled;
 
 extern	unsigned	sys_msg_time;
+
+int mouse_wheel_accumulator = 0;
 
 /*
 ** WIN32 helper functions
@@ -273,39 +269,28 @@ LONG WINAPI MainWndProc (
 {
 	LONG			lRet = 0;
 
-	if ( uMsg == MSH_MOUSEWHEEL )
-	{
-		if ( ( ( int ) wParam ) > 0 )
-		{
-			Key_Event( K_MWHEELUP, true, sys_msg_time );
-			Key_Event( K_MWHEELUP, false, sys_msg_time );
-		}
-		else
-		{
-			Key_Event( K_MWHEELDOWN, true, sys_msg_time );
-			Key_Event( K_MWHEELDOWN, false, sys_msg_time );
-		}
-        return DefWindowProc (hWnd, uMsg, wParam, lParam);
-	}
-
 	switch (uMsg)
 	{
 	case WM_MOUSEWHEEL:
-		/*
-		** this chunk of code theoretically only works under NT4 and Win98
-		** since this message doesn't exist under Win95
-		*/
-		if ( ( short ) HIWORD( wParam ) > 0 )
-		{
-			Key_Event( K_MWHEELUP, true, sys_msg_time );
-			Key_Event( K_MWHEELUP, false, sys_msg_time );
-		}
-		else
+		// Generate an press unpress combination for per mouse wheel notch (WHEEL_DELTA).
+		mouse_wheel_accumulator += GET_WHEEL_DELTA_WPARAM(wParam);
+
+		while ( mouse_wheel_accumulator<=-WHEEL_DELTA )
 		{
 			Key_Event( K_MWHEELDOWN, true, sys_msg_time );
 			Key_Event( K_MWHEELDOWN, false, sys_msg_time );
+
+			mouse_wheel_accumulator += WHEEL_DELTA;
 		}
-		break;
+
+		while ( mouse_wheel_accumulator>=WHEEL_DELTA )
+		{
+			Key_Event( K_MWHEELUP, true, sys_msg_time );
+			Key_Event( K_MWHEELUP, false, sys_msg_time );
+
+			mouse_wheel_accumulator -= WHEEL_DELTA;
+		}
+		return 0;
 
 	case WM_HOTKEY:
 		return 0;
@@ -313,7 +298,6 @@ LONG WINAPI MainWndProc (
 	case WM_CREATE:
 		cl_hwnd = hWnd;
 
-		MSH_MOUSEWHEEL = RegisterWindowMessage("MSWHEEL_ROLLMSG"); 
         return DefWindowProc (hWnd, uMsg, wParam, lParam);
 
 	case WM_PAINT:

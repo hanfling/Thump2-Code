@@ -1,6 +1,8 @@
-// conproc.c -- support for qhost
+// conproc.c -- support for qhost -- modified by Sebastian Kaufel 2026
 #include <stdio.h>
 #include <process.h>
+#define WINVER       0x0A00 // Win10.
+#define _WIN32_WINNT 0x0A00 // Win10.
 #include <windows.h>
 #include "conproc.h"
 

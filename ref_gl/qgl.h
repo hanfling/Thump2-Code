@@ -6,6 +6,8 @@
 #define __QGL_H__
 
 #ifdef _WIN32
+#define WINVER       0x0A00 // Win10.
+#define _WIN32_WINNT 0x0A00 // Win10.
 #include <windows.h>
 #endif
 

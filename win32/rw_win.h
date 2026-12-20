@@ -3,6 +3,8 @@
 #ifndef __RW_WIN_H__
 #define __RW_WIN_H__
 
+#define WINVER       0x0A00 // Win10.
+#define _WIN32_WINNT 0x0A00 // Win10.
 #include <windows.h>
 #include <ddraw.h>
 

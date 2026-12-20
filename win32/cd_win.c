@@ -1,6 +1,8 @@
-// Quake is a trademark of Id Software, Inc., (c) 1996 Id Software, Inc. All
+// Quake is a trademark of Id Software, Inc., (c) 1996 Id Software, Inc. All -- modified by Sebastian Kaufel 2026
 // rights reserved.
 
+#define WINVER       0x0A00 // Win10.
+#define _WIN32_WINNT 0x0A00 // Win10.
 #include <windows.h>
 #include "../client/client.h"
 
