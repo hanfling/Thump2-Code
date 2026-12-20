@@ -1,8 +1,6 @@
 
 #include "g_local.h"
 
-#define FAKE_SAVE_FUNCTION_POINTER 3
-
 #define Function(f) {#f, f}
 
 mmove_t mmove_reloc;
@@ -624,7 +622,7 @@ void WriteLevel (char *filename)
 	fwrite (&i, sizeof(i), 1, f);
 
 	// write out a function pointer for checking
-	base = (void *)FAKE_SAVE_FUNCTION_POINTER;
+	base = (void *)InitGame;
 	fwrite (&base, sizeof(base), 1, f);
 
 	// write out level_locals_t
@@ -692,15 +690,15 @@ void ReadLevel (char *filename)
 
 	// check function pointer base address
 	fread (&base, sizeof(base), 1, f);
-//#ifdef _WIN32
-	if (base != (void *)FAKE_SAVE_FUNCTION_POINTER)
+#ifdef _WIN32
+	if (base != (void *)InitGame)
 	{
 		fclose (f);
 		gi.error ("ReadLevel: function pointers have moved");
 	}
-//#else
-//	gi.dprintf("Function offsets %d\n", ((byte *)base) - ((byte *)InitGame));
-//#endif
+#else
+	gi.dprintf("Function offsets %d\n", ((byte *)base) - ((byte *)InitGame));
+#endif
 
 	// load the level locals
 	ReadLevelLocals (f);
