@@ -277,7 +277,7 @@ qboolean GLimp_Init( void *hinstance, void *wndproc )
 		return false;
 	}
 
-	#define QGLFN(fn,pfn) q##fn = (pfn)GetProcAddress( glw_state.hinstOpenGL, #fn ); if ( !q##fn ) { ri.Con_Printf( PRINT_ALL, "GLimp_Init() - Loading %s failed\n", #fn ); }
+	#define QGLFN(fn,pfn) q##fn = (pfn)GetProcAddress( glw_state.hinstOpenGL, #fn );
 	#include "../ref_gl/qglfn.h"
 	#undef QGLFN
 
@@ -344,22 +344,22 @@ qboolean GLimp_InitGL (void)
 	** Get a DC for the specified window
 	*/
 	if ( glw_state.hDC != NULL )
-		ri.Con_Printf( PRINT_ALL, "GLimp_Init() - non-NULL DC exists\n" );
+		ri.Con_Printf( PRINT_ALL, "GLimp_InitGL() - non-NULL DC exists\n" );
 
     if ( ( glw_state.hDC = GetDC( glw_state.hWnd ) ) == NULL )
 	{
-		ri.Con_Printf( PRINT_ALL, "GLimp_Init() - GetDC failed\n" );
+		ri.Con_Printf( PRINT_ALL, "GLimp_InitGL() - GetDC failed\n" );
 		return false;
 	}
 
 	if ( ( pixelformat = ChoosePixelFormat( glw_state.hDC, &pfd)) == 0 )
 	{
-		ri.Con_Printf (PRINT_ALL, "GLimp_Init() - ChoosePixelFormat failed\n");
+		ri.Con_Printf (PRINT_ALL, "GLimp_InitGL() - ChoosePixelFormat failed\n");
 		return false;
 	}
 	if ( SetPixelFormat( glw_state.hDC, pixelformat, &pfd) == FALSE )
 	{
-		ri.Con_Printf (PRINT_ALL, "GLimp_Init() - SetPixelFormat failed\n");
+		ri.Con_Printf (PRINT_ALL, "GLimp_InitGL() - SetPixelFormat failed\n");
 		return false;
 	}
 	DescribePixelFormat( glw_state.hDC, pixelformat, sizeof( pfd ), &pfd );
@@ -380,14 +380,14 @@ qboolean GLimp_InitGL (void)
 	*/
 	if ( ( glw_state.hGLRC = wglCreateContext( glw_state.hDC ) ) == 0 )
 	{
-		ri.Con_Printf (PRINT_ALL, "GLimp_Init() - wglCreateContext failed\n");
+		ri.Con_Printf (PRINT_ALL, "GLimp_InitGL() - wglCreateContext failed\n");
 
 		goto fail;
 	}
 
     if ( !wglMakeCurrent( glw_state.hDC, glw_state.hGLRC ) )
 	{
-		ri.Con_Printf (PRINT_ALL, "GLimp_Init() - wglMakeCurrent failed\n");
+		ri.Con_Printf (PRINT_ALL, "GLimp_InitGL() - wglMakeCurrent failed\n");
 
 		goto fail;
 	}
@@ -396,6 +396,11 @@ qboolean GLimp_InitGL (void)
 	** print out PFD specifics 
 	*/
 	ri.Con_Printf( PRINT_ALL, "GL PFD: color(%d-bits) Z(%d-bit)\n", ( int ) pfd.cColorBits, ( int ) pfd.cDepthBits );
+
+	//#define QGLFN(fn,pfn) q##fn = (pfn)wglGetProcAddress( #fn ); if ( !q##fn ) { q##fn = (pfn)GetProcAddress( glw_state.hinstOpenGL, #fn ); } if ( !q##fn ) { ri.Con_Printf( PRINT_ALL, "GLimp_InitGL() - Loading %s failed\n", #fn ); goto fail; }
+	#define QGLFN(fn,pfn) q##fn = (pfn)wglGetProcAddress( #fn ); if ( !q##fn ) { q##fn = (pfn)GetProcAddress( glw_state.hinstOpenGL, #fn ); } if ( !q##fn ) { ri.Sys_Error( ERR_FATAL, "GLimp_InitGL() - Loading %s failed\n", #fn ); }	
+	#include "../ref_gl/qglfn.h"
+	#undef QGLFN
 
 	return true;
 
