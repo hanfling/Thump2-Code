@@ -1,4 +1,4 @@
-// sys_win.h
+// sys_win.c -- modified by Sebastian Kaufel 2026
 
 #include "../qcommon/qcommon.h"
 #include "winquake.h"
@@ -57,7 +57,7 @@ void Sys_Error (char *error, ...)
 	vsprintf (text, error, argptr);
 	va_end (argptr);
 
-	MessageBox(NULL, text, "Error", 0 /* MB_OK */ );
+	MessageBox( cl_hwnd, text, "Error", 0 /* MB_OK */ );
 
 	if (qwclsemaphore)
 		CloseHandle (qwclsemaphore);
@@ -100,7 +100,7 @@ void WinError (void)
 	);
 
 	// Display the string.
-	MessageBox( NULL, lpMsgBuf, "GetLastError", MB_OK|MB_ICONINFORMATION );
+	MessageBox( cl_hwnd, lpMsgBuf, "GetLastError", MB_OK|MB_ICONINFORMATION );
 
 	// Free the buffer.
 	LocalFree( lpMsgBuf );
