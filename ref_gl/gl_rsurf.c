@@ -13,28 +13,25 @@ msurface_t	*r_alpha_surfaces;
 
 #define LIGHTMAP_BYTES 4
 
-#define	BLOCK_WIDTH		128
-#define	BLOCK_HEIGHT	128
+#define	LIGHTMAP_BLOCK_WIDTH  128
+#define	LIGHTMAP_BLOCK_HEIGHT 128
 
 #define	MAX_LIGHTMAPS	128
 
 int		c_visible_lightmaps;
 int		c_visible_textures;
 
-#define GL_LIGHTMAP_FORMAT GL_RGBA
-
 typedef struct
 {
-	int internal_format;
 	int	current_lightmap_texture;
 
 	msurface_t	*lightmap_surfaces[MAX_LIGHTMAPS];
 
-	int			allocated[BLOCK_WIDTH];
+	int			allocated[LIGHTMAP_BLOCK_WIDTH];
 
 	// the lightmap texture data needs to be kept in
 	// main memory so texsubimage can update properly
-	byte		lightmap_buffer[4*BLOCK_WIDTH*BLOCK_HEIGHT];
+	byte		lightmap_buffer[4*LIGHTMAP_BLOCK_WIDTH*LIGHTMAP_BLOCK_HEIGHT];
 } gllightmapstate_t;
 
 static gllightmapstate_t gl_lms;
@@ -316,33 +313,8 @@ void R_BlendLightmaps (void)
 	{
 		qglEnable (GL_BLEND);
 
-		if ( gl_saturatelighting->value )
-		{
-			qglBlendFunc( GL_ONE, GL_ONE );
-		}
-		else
-		{
-			if ( gl_monolightmap->string[0] != '0' )
-			{
-				switch ( toupper( gl_monolightmap->string[0] ) )
-				{
-				case 'I':
-					qglBlendFunc (GL_ZERO, GL_SRC_COLOR );
-					break;
-				case 'L':
-					qglBlendFunc (GL_ZERO, GL_SRC_COLOR );
-					break;
-				case 'A':
-				default:
-					qglBlendFunc( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA );
-					break;
-				}
-			}
-			else
-			{
-				qglBlendFunc (GL_ZERO, GL_SRC_COLOR );
-			}
-		}
+		//qglBlendFunc (GL_ZERO, GL_SRC_COLOR ); // This should map lightmap to [0..1].
+		qglBlendFunc( GL_DST_COLOR, GL_SRC_COLOR ); // This should map lightmap to [0..2].
 	}
 
 	if ( currentmodel == r_worldmodel )
@@ -392,9 +364,9 @@ void R_BlendLightmaps (void)
 			if ( LM_AllocBlock( smax, tmax, &surf->dlight_s, &surf->dlight_t ) )
 			{
 				base = gl_lms.lightmap_buffer;
-				base += ( surf->dlight_t * BLOCK_WIDTH + surf->dlight_s ) * LIGHTMAP_BYTES;
+				base += ( surf->dlight_t * LIGHTMAP_BLOCK_WIDTH + surf->dlight_s ) * LIGHTMAP_BYTES;
 
-				R_BuildLightMap (surf, base, BLOCK_WIDTH*LIGHTMAP_BYTES);
+				R_BuildLightMap (surf, base, LIGHTMAP_BLOCK_WIDTH*LIGHTMAP_BYTES);
 			}
 			else
 			{
@@ -424,9 +396,9 @@ void R_BlendLightmaps (void)
 				}
 
 				base = gl_lms.lightmap_buffer;
-				base += ( surf->dlight_t * BLOCK_WIDTH + surf->dlight_s ) * LIGHTMAP_BYTES;
+				base += ( surf->dlight_t * LIGHTMAP_BLOCK_WIDTH + surf->dlight_s ) * LIGHTMAP_BYTES;
 
-				R_BuildLightMap (surf, base, BLOCK_WIDTH*LIGHTMAP_BYTES);
+				R_BuildLightMap (surf, base, LIGHTMAP_BLOCK_WIDTH*LIGHTMAP_BYTES);
 			}
 		}
 
@@ -532,13 +504,9 @@ dynamic:
 			R_BuildLightMap( fa, (void *)temp, smax*4 );
 			R_SetCacheState( fa );
 
-			GL_Bind( gl_state.lightmap_textures + fa->lightmaptexturenum );
+//			GL_Bind( gl_state.lightmap_textures + fa->lightmaptexturenum );
 
-			qglTexSubImage2D( GL_TEXTURE_2D, 0,
-							  fa->light_s, fa->light_t, 
-							  smax, tmax, 
-							  GL_LIGHTMAP_FORMAT, 
-							  GL_UNSIGNED_BYTE, temp );
+			qglTextureSubImage2D( gl_state.lightmap_textures + fa->lightmaptexturenum, 0, fa->light_s, fa->light_t, smax, tmax, GL_RGBA, GL_UNSIGNED_BYTE, temp );
 
 			fa->lightmapchain = gl_lms.lightmap_surfaces[fa->lightmaptexturenum];
 			gl_lms.lightmap_surfaces[fa->lightmaptexturenum] = fa;
@@ -723,16 +691,11 @@ dynamic:
 			R_BuildLightMap( surf, (void *)temp, smax*4 );
 			R_SetCacheState( surf );
 
-			GL_MBind( GL_TEXTURE1, gl_state.lightmap_textures + surf->lightmaptexturenum );
+//			GL_MBind( GL_TEXTURE1, gl_state.lightmap_textures + surf->lightmaptexturenum );
 
 			lmtex = surf->lightmaptexturenum;
 
-			qglTexSubImage2D( GL_TEXTURE_2D, 0,
-							  surf->light_s, surf->light_t, 
-							  smax, tmax, 
-							  GL_LIGHTMAP_FORMAT, 
-							  GL_UNSIGNED_BYTE, temp );
-
+			qglTextureSubImage2D( gl_state.lightmap_textures + surf->lightmaptexturenum, 0, surf->light_s, surf->light_t, smax, tmax, GL_RGBA, GL_UNSIGNED_BYTE, temp );
 		}
 		else
 		{
@@ -741,16 +704,11 @@ dynamic:
 
 			R_BuildLightMap( surf, (void *)temp, smax*4 );
 
-			GL_MBind( GL_TEXTURE1, gl_state.lightmap_textures + 0 );
+//			GL_MBind( GL_TEXTURE1, gl_state.lightmap_textures + 0 );
 
 			lmtex = 0;
 
-			qglTexSubImage2D( GL_TEXTURE_2D, 0,
-							  surf->light_s, surf->light_t, 
-							  smax, tmax, 
-							  GL_LIGHTMAP_FORMAT, 
-							  GL_UNSIGNED_BYTE, temp );
-
+			qglTextureSubImage2D( gl_state.lightmap_textures + 0, 0, surf->light_s, surf->light_t, smax, tmax, GL_RGBA, GL_UNSIGNED_BYTE, temp );
 		}
 
 		c_brush_polys++;
@@ -1351,38 +1309,30 @@ static void LM_UploadBlock( qboolean dynamic )
 		texture = gl_lms.current_lightmap_texture;
 	}
 
-	GL_Bind( gl_state.lightmap_textures + texture );
-	qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-	qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	GL_Bind( gl_state.lightmap_textures + texture ); // <-- I think this is expected by callers of LM_UploadBlock.
 
 	if ( dynamic )
 	{
 		int i;
 
-		for ( i = 0; i < BLOCK_WIDTH; i++ )
+		for ( i = 0; i < LIGHTMAP_BLOCK_WIDTH; i++ )
 		{
 			if ( gl_lms.allocated[i] > height )
 				height = gl_lms.allocated[i];
 		}
 
-		qglTexSubImage2D( GL_TEXTURE_2D, 
-						  0,
-						  0, 0,
-						  BLOCK_WIDTH, height,
-						  GL_LIGHTMAP_FORMAT,
-						  GL_UNSIGNED_BYTE,
-						  gl_lms.lightmap_buffer );
+		qglTextureSubImage2D( gl_state.lightmap_textures + texture, 0, 0, 0, LIGHTMAP_BLOCK_WIDTH, height, GL_RGBA, GL_UNSIGNED_BYTE, gl_lms.lightmap_buffer );
 	}
 	else
 	{
-		qglTexImage2D( GL_TEXTURE_2D, 
-					   0, 
-					   gl_lms.internal_format,
-					   BLOCK_WIDTH, BLOCK_HEIGHT, 
-					   0, 
-					   GL_LIGHTMAP_FORMAT, 
-					   GL_UNSIGNED_BYTE, 
-					   gl_lms.lightmap_buffer );
+		qglTextureImage2DEXT( gl_state.lightmap_textures + texture, GL_TEXTURE_2D, 0, GL_RGBA8, LIGHTMAP_BLOCK_WIDTH, LIGHTMAP_BLOCK_HEIGHT, 0, GL_RGBA, GL_UNSIGNED_BYTE, gl_lms.lightmap_buffer );
+
+		qglTextureParameteri( gl_state.lightmap_textures + texture, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
+		qglTextureParameteri( gl_state.lightmap_textures + texture, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
+
+		qglTextureParameterf( gl_state.lightmap_textures + texture, GL_TEXTURE_MAX_ANISOTROPY, 1.0f ); // Sic!
+
+		// !! This would make a little more sense to do before the TextureImage call...
 		if ( ++gl_lms.current_lightmap_texture == MAX_LIGHTMAPS )
 			ri.Sys_Error( ERR_DROP, "LM_UploadBlock() - MAX_LIGHTMAPS exceeded\n" );
 	}
@@ -1394,9 +1344,9 @@ static qboolean LM_AllocBlock (int w, int h, int *x, int *y)
 	int		i, j;
 	int		best, best2;
 
-	best = BLOCK_HEIGHT;
+	best = LIGHTMAP_BLOCK_HEIGHT;
 
-	for (i=0 ; i<BLOCK_WIDTH-w ; i++)
+	for (i=0 ; i<LIGHTMAP_BLOCK_WIDTH-w ; i++)
 	{
 		best2 = 0;
 
@@ -1414,7 +1364,7 @@ static qboolean LM_AllocBlock (int w, int h, int *x, int *y)
 		}
 	}
 
-	if (best + h > BLOCK_HEIGHT)
+	if (best + h > LIGHTMAP_BLOCK_HEIGHT)
 		return false;
 
 	for (i=0 ; i<w ; i++)
@@ -1485,13 +1435,13 @@ void GL_BuildPolygonFromSurface(msurface_t *fa)
 		s -= fa->texturemins[0];
 		s += fa->light_s*16;
 		s += 8;
-		s /= BLOCK_WIDTH*16; //fa->texinfo->texture->width;
+		s /= LIGHTMAP_BLOCK_WIDTH*16; //fa->texinfo->texture->width;
 
 		t = DotProduct (vec, fa->texinfo->vecs[1]) + fa->texinfo->vecs[1][3];
 		t -= fa->texturemins[1];
 		t += fa->light_t*16;
 		t += 8;
-		t /= BLOCK_HEIGHT*16; //fa->texinfo->texture->height;
+		t /= LIGHTMAP_BLOCK_HEIGHT*16; //fa->texinfo->texture->height;
 
 		poly->verts[i][5] = s;
 		poly->verts[i][6] = t;
@@ -1530,10 +1480,10 @@ void GL_CreateSurfaceLightmap (msurface_t *surf)
 	surf->lightmaptexturenum = gl_lms.current_lightmap_texture;
 
 	base = gl_lms.lightmap_buffer;
-	base += (surf->light_t * BLOCK_WIDTH + surf->light_s) * LIGHTMAP_BYTES;
+	base += (surf->light_t * LIGHTMAP_BLOCK_WIDTH + surf->light_s) * LIGHTMAP_BYTES;
 
 	R_SetCacheState( surf );
-	R_BuildLightMap (surf, base, BLOCK_WIDTH*LIGHTMAP_BYTES);
+	R_BuildLightMap (surf, base, LIGHTMAP_BLOCK_WIDTH*LIGHTMAP_BYTES);
 }
 
 
@@ -1579,56 +1529,16 @@ void GL_BeginBuildingLightmaps (model_t *m)
 	gl_lms.current_lightmap_texture = 1;
 
 	/*
-	** if mono lightmaps are enabled and we want to use alpha
-	** blending (a,1-a) then we're likely running on a 3DLabs
-	** Permedia2.  In a perfect world we'd use a GL_ALPHA lightmap
-	** in order to conserve space and maximize bandwidth, however 
-	** this isn't a perfect world.
-	**
-	** So we have to use alpha lightmaps, but stored in GL_RGBA format,
-	** which means we only get 1/16th the color resolution we should when
-	** using alpha lightmaps.  If we find another board that supports
-	** only alpha lightmaps but that can at least support the GL_ALPHA
-	** format then we should change this code to use real alpha maps.
-	*/
-	if ( toupper( gl_monolightmap->string[0] ) == 'A' )
-	{
-		gl_lms.internal_format = gl_tex_alpha_format;
-	}
-	/*
-	** try to do hacked colored lighting with a blended texture
-	*/
-	else if ( toupper( gl_monolightmap->string[0] ) == 'C' )
-	{
-		gl_lms.internal_format = gl_tex_alpha_format;
-	}
-	else if ( toupper( gl_monolightmap->string[0] ) == 'I' )
-	{
-		gl_lms.internal_format = GL_INTENSITY8;
-	}
-	else if ( toupper( gl_monolightmap->string[0] ) == 'L' ) 
-	{
-		gl_lms.internal_format = GL_LUMINANCE8;
-	}
-	else
-	{
-		gl_lms.internal_format = gl_tex_solid_format;
-	}
-
-	/*
 	** initialize the dynamic lightmap texture
 	*/
-	GL_Bind( gl_state.lightmap_textures + 0 );
-	qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-	qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-	qglTexImage2D( GL_TEXTURE_2D, 
-				   0, 
-				   gl_lms.internal_format,
-				   BLOCK_WIDTH, BLOCK_HEIGHT, 
-				   0, 
-				   GL_LIGHTMAP_FORMAT, 
-				   GL_UNSIGNED_BYTE, 
-				   dummy );
+//	GL_Bind( gl_state.lightmap_textures + 0 );
+
+	qglTextureImage2DEXT( gl_state.lightmap_textures + 0, GL_TEXTURE_2D, 0, GL_RGBA8, LIGHTMAP_BLOCK_WIDTH, LIGHTMAP_BLOCK_HEIGHT, 0, GL_RGBA, GL_UNSIGNED_BYTE, dummy );
+
+	qglTextureParameteri( gl_state.lightmap_textures + 0, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
+	qglTextureParameteri( gl_state.lightmap_textures + 0, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
+
+	qglTextureParameterf( gl_state.lightmap_textures + 0, GL_TEXTURE_MAX_ANISOTROPY, 1.0f ); // Sic!
 }
 
 /*

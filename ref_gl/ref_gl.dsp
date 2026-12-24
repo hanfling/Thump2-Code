@@ -208,6 +208,10 @@ SOURCE=..\win32\winquake.h
 
 SOURCE=.\ref_gl.def
 # End Source File
+# Begin Source File
+
+SOURCE=.\ref_gl.glsl
+# End Source File
 # End Group
 # End Target
 # End Project

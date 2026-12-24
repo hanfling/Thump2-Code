@@ -1,5 +1,5 @@
 /*
-** GLW_IMP.C
+** gl_fxmesa.c -- modified by Sebastian Kaufel 2026
 **
 ** This file contains ALL Linux specific stuff having to do with the
 ** OpenGL refresh.  When a port is being made the following functions
@@ -200,22 +200,3 @@ void GLimp_EndFrame (void)
 void GLimp_AppActivate( qboolean active )
 {
 }
-
-void Fake_glColorTableEXT( GLenum target, GLenum internalformat,
-                             GLsizei width, GLenum format, GLenum type,
-                             const GLvoid *table )
-{
-	byte temptable[256][4];
-	byte *intbl;
-	int i;
-
-	for (intbl = (byte *)table, i = 0; i < 256; i++) {
-		temptable[i][2] = *intbl++;
-		temptable[i][1] = *intbl++;
-		temptable[i][0] = *intbl++;
-		temptable[i][3] = 255;
-	}
-	qglEnable( GL_SHARED_TEXTURE_PALETTE_EXT );
-	qgl3DfxSetPaletteEXT((GLuint *)temptable);
-}
-

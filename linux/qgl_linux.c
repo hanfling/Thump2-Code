@@ -41,9 +41,6 @@ void (*qglXSwapBuffers)( Display *dpy, GLXDrawable drawable );
 #include "../ref_gl/qglfn.h"
 #undef QGLFN
 
-void ( APIENTRY * qglColorTableEXT)( int, int, int, int, int, const void * );
-void ( APIENTRY * qgl3DfxSetPaletteEXT)( GLuint * );
-
 /*
 ** QGL_Shutdown
 **
@@ -146,9 +143,6 @@ qboolean QGL_Init( const char *dllname )
 	qglXMakeCurrent              =  GPA("glXMakeCurrent");
 	qglXCopyContext              =  GPA("glXCopyContext");
 	qglXSwapBuffers              =  GPA("glXSwapBuffers");
-
-	qglColorTableEXT = 0;
-	qgl3DfxSetPaletteEXT = 0;
 
 	return true;
 }

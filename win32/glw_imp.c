@@ -286,14 +286,7 @@ qboolean GLimp_Init( void *hinstance, void *wndproc )
 
 	qwglSwapIntervalEXT          = NULL;
 
-	qglColorTableEXT             = NULL;
-
 	#pragma warning (default : 4113 4133 4047 )
-
-	// !! Focce these off as their entry points are currently not loaded (need to be loaded over wglGetProcAddress after context creation).
-	ri.Cvar_Set( "gl_vertex_arrays", "0" );
-	ri.Cvar_Set( "gl_ext_multitexture", "0" );
-	ri.Cvar_Set( "gl_ext_pointparameters", "0" );
 
 	return true;
 }
@@ -424,6 +417,12 @@ fail:
 */
 void GLimp_BeginFrame( float camera_separation )
 {
+	if ( gl_monolightmap->modified )
+	{
+		// !! TODO !! flush lightmaps.
+
+		gl_monolightmap->modified = false;
+	}
 	//if ( gl_bitdepth->modified )
 	//{
 		//gl_bitdepth->modified = false;

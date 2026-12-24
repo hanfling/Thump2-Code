@@ -1,8 +1,8 @@
-// models.c -- model loading and caching
+// models.c -- model loading and caching -- modified by Sebastian Kaufel 2026
 
 #include "gl_local.h"
 
-model_t	*loadmodel;
+model_t	*loadmodel = NULL;
 int		modfilelen;
 
 void Mod_LoadSpriteModel (model_t *mod, void *buffer);

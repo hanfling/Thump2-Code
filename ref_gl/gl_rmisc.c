@@ -1,4 +1,4 @@
-// r_misc.c -- modified by Sebastian Kaufel 2026
+// gl_rmisc.c -- modified by Sebastian Kaufel 2026
 
 #include "gl_local.h"
 
@@ -172,15 +172,7 @@ void GL_SetDefaultState( void )
 	qglPolygonMode (GL_FRONT_AND_BACK, GL_FILL);
 	qglShadeModel (GL_FLAT);
 
-	GL_TextureMode( gl_texturemode->string );
-	GL_TextureAlphaMode( gl_texturealphamode->string );
-	GL_TextureSolidMode( gl_texturesolidmode->string );
-
-	qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, gl_filter_min);
-	qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, gl_filter_max);
-
-	qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-	qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+	//GL_NearestKink( gl_nearestkink->value );
 
 	qglBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
@@ -198,13 +190,6 @@ void GL_SetDefaultState( void )
 		qglPointParameterf( GL_POINT_SIZE_MIN, gl_particle_min_size->value );
 		qglPointParameterf( GL_POINT_SIZE_MAX, gl_particle_max_size->value );
 		qglPointParameterfv( GL_POINT_DISTANCE_ATTENUATION, attenuations );
-	}
-
-	if ( qglColorTableEXT && gl_ext_palettedtexture->value )
-	{
-		qglEnable( GL_SHARED_TEXTURE_PALETTE_EXT );
-
-		GL_SetTexturePalette( d_8to24table );
 	}
 
 	GL_UpdateSwapInterval();

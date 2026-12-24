@@ -15,11 +15,12 @@ Draw_InitLocal
 */
 void Draw_InitLocal (void)
 {
-	// load console characters (don't bilerp characters)
-	draw_chars = GL_FindImage ("pics/conchars.pcx", it_pic);
-	GL_Bind( draw_chars->texnum );
-	qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-	qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	// Load console characters.
+	draw_chars = GL_FindImage( "pics/conchars.pcx", it_pic );
+
+	// Don't bilerp characters. This is already implicitly done for all pic.
+	qglTextureParameteri( draw_chars->texnum, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
+	qglTextureParameteri( draw_chars->texnum, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
 }
 
 
@@ -69,10 +70,10 @@ void Draw_Char (int x, int y, int num)
 
 /*
 =============
-Draw_FindPic
+R_RegisterPic
 =============
 */
-image_t	*Draw_FindPic (char *name)
+image_t	*R_RegisterPic (char *name)
 {
 	image_t *gl;
 	char	fullname[MAX_QPATH];
@@ -97,7 +98,7 @@ void Draw_GetPicSize (int *w, int *h, char *pic)
 {
 	image_t *gl;
 
-	gl = Draw_FindPic (pic);
+	gl = R_RegisterPic (pic);
 	if (!gl)
 	{
 		*w = *h = -1;
@@ -110,13 +111,16 @@ void Draw_GetPicSize (int *w, int *h, char *pic)
 /*
 =============
 Draw_StretchPic
+
+This is solely used for drawing the "conback" console background.
 =============
 */
 void Draw_StretchPic (int x, int y, int w, int h, char *pic)
 {
 	image_t *gl;
+	qboolean is_conback;
 
-	gl = Draw_FindPic (pic);
+	gl = R_RegisterPic (pic);
 	if (!gl)
 	{
 		ri.Con_Printf (PRINT_ALL, "Can't find pic: %s\n", pic);
@@ -126,7 +130,23 @@ void Draw_StretchPic (int x, int y, int w, int h, char *pic)
 	if (scrap_dirty)
 		Scrap_Upload ();
 
+	is_conback = !strcmp(pic,"conback");
+
 	GL_Bind (gl->texnum);
+
+	// !! HACK HACK !! Should be sampler instead... !! Also do I want to filter the console background or not?
+	if ( gl_nearestkink->value==0.0f )
+	{
+		qglTextureParameteri( gl->texnum, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
+		qglTextureParameteri( gl->texnum, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
+	}
+
+	if ( is_conback ) // !! Or always?
+	{
+		qglTextureParameteri( gl->texnum, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
+		qglTextureParameteri( gl->texnum, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
+	}
+
 	qglBegin (GL_QUADS);
 	qglTexCoord2f (gl->sl, gl->tl);
 	qglVertex2f (x, y);
@@ -137,6 +157,19 @@ void Draw_StretchPic (int x, int y, int w, int h, char *pic)
 	qglTexCoord2f (gl->sl, gl->th);
 	qglVertex2f (x, y+h);
 	qglEnd ();
+
+	if ( is_conback )
+	{
+		qglTextureParameteri( gl->texnum, GL_TEXTURE_WRAP_S, GL_REPEAT );
+		qglTextureParameteri( gl->texnum, GL_TEXTURE_WRAP_T, GL_REPEAT );
+	}
+
+	// !! HACK HACK !! Should be sampler instead...
+	if ( gl_nearestkink->value==0.0f )
+	{
+		qglTextureParameteri( gl->texnum, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
+		qglTextureParameteri( gl->texnum, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
+	}
 }
 
 
@@ -149,7 +182,7 @@ void Draw_Pic (int x, int y, char *pic)
 {
 	image_t *gl;
 
-	gl = Draw_FindPic (pic);
+	gl = R_RegisterPic (pic);
 	if (!gl)
 	{
 		ri.Con_Printf (PRINT_ALL, "Can't find pic: %s\n", pic);
@@ -183,7 +216,7 @@ void Draw_TileClear (int x, int y, int w, int h, char *pic)
 {
 	image_t	*image;
 
-	image = Draw_FindPic (pic);
+	image = R_RegisterPic (pic);
 	if (!image)
 	{
 		ri.Con_Printf (PRINT_ALL, "Can't find pic: %s\n", pic);
@@ -270,102 +303,145 @@ void Draw_FadeScreen (void)
 
 //====================================================================
 
-
 /*
 =============
 Draw_StretchRaw
+
+{x,y,w,h}   specifies the on screen drawing region.
+{cols,rows} specifies the amount of indexed pixels inside data.
 =============
 */
-extern unsigned	r_rawpalette[256];
+// !! This should be part of glw_state or some qgl_state...
+unsigned r_rawpalette[256];
+
+GLuint r_rawtexture_texnum = 0;
+
+int r_rawtexturecols = 0;
+int r_rawtexturerows = 0;
+
+unsigned* r_rawimage32 = NULL;
+int r_rawimage32pixels = 0;
 
 void Draw_StretchRaw (int x, int y, int w, int h, int cols, int rows, byte *data)
 {
-	unsigned	image32[256*256];
-	unsigned char image8[256*256];
-	int			i, j, trows;
-	byte		*source;
-	int			frac, fracstep;
-	float		hscale;
-	int			row;
-	float		t;
+	int i;
 
-	GL_Bind (0);
-
-	if (rows<=256)
+	if ( gl_debug->value ) // !! Something more compact inside a macro would probably be a good idea...
 	{
-		hscale = 1;
-		trows = rows;
+		qglPushDebugGroup( GL_DEBUG_SOURCE_APPLICATION, 67, -1, "R_DrawStretchRaw" );
+	}
+
+	//
+	// The expected use case is that DrawStretchRaw is solely used for drawing cinematic frames,
+	// so the cols and rows will rarely to never change and hence we rarely to never will
+	// destroy and recreate the texture. Otherwise this would be somewhat of a sensible
+	// usecase for the glTextImage2D.
+	// 
+	if ( r_rawtexture_texnum==0 || cols!=r_rawtexturecols || rows!=r_rawtexturerows )
+	{
+		r_rawtexturecols = cols;
+		r_rawtexturerows = rows;
+
+		if ( r_rawtexture_texnum )
+		{
+			qglDeleteTextures( 1, &r_rawtexture_texnum );
+		}
+
+		qglCreateTextures( GL_TEXTURE_2D, 1, &r_rawtexture_texnum );
+		qglObjectLabel( GL_TEXTURE, r_rawtexture_texnum, -1, "***r_rawtexture***" );
+
+		qglTextureStorage2D( r_rawtexture_texnum, 1, GL_RGBA8, r_rawtexturecols, r_rawtexturerows );
+
+		qglTextureParameteri( r_rawtexture_texnum, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
+		qglTextureParameteri( r_rawtexture_texnum, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
+
+		// !! GL_CLAMP_TO_BORDER with a black border might be neat for the transition to black bars (when we get some cinematic scaling options).
+		qglTextureParameteri( r_rawtexture_texnum, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
+		qglTextureParameteri( r_rawtexture_texnum, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
+	}
+
+	// Ensure buffer for depalettization is large enough.
+	if ( r_rawimage32pixels<(cols*rows) ) 
+	{
+		r_rawimage32pixels = max(256,cols)*max(256,rows);
+		r_rawimage32 = (unsigned*)realloc( r_rawimage32, r_rawimage32pixels*sizeof(unsigned) );
+	}
+
+	// Depalettize.
+	for ( i=0; i<(cols*rows); i++ )
+	{
+		r_rawimage32[i] = r_rawpalette[data[i]];
+	}
+
+	qglTextureSubImage2D( r_rawtexture_texnum, 0, 0, 0, r_rawtexturecols, r_rawtexturerows, GL_RGBA, GL_UNSIGNED_BYTE, r_rawimage32 );
+
+	// !! TODO !! USE SAMPLER !!
+	if ( gl_nearestkink->value!=0.0f )
+	{
+		qglTextureParameteri( r_rawtexture_texnum, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
 	}
 	else
 	{
-		hscale = rows/256.0;
-		trows = 256;
+		qglTextureParameteri( r_rawtexture_texnum, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
 	}
-	t = rows*hscale / 256;
 
-	if ( !qglColorTableEXT )
+	GL_Bind( r_rawtexture_texnum );
+
+	// ?! BLEND, ETC. STATE !?
+
+	qglBegin( GL_TRIANGLE_FAN );
+	qglTexCoord2f( 0.0f, 0.0f ); qglVertex2f( x,   y   );
+	qglTexCoord2f( 1.0f, 0.0f ); qglVertex2f( x+w, y   );
+	qglTexCoord2f( 1.0f, 1.0f ); qglVertex2f( x+w, y+h );
+	qglTexCoord2f( 0.0f, 1.0f ); qglVertex2f( x,   y+h );
+	qglEnd();
+
+	// Originally this used texture 0 for the actual rawtexture, so mayhaps restore it as further texture 0 shenanigans are to be expected. --han
+	GL_Bind( 0 );
+
+	if ( gl_debug->value )
 	{
-		unsigned *dest;
+		qglPopDebugGroup(); // DrawStretchRaw.
+	}
+}
 
-		for (i=0 ; i<trows ; i++)
+/*
+=============
+R_SetPalette -- aka CinematicSetPalette -- which actually sets palette for DrawStretchRaw/Draw_StretchRaw and clears to black.
+=============
+*/
+void R_SetPalette ( const unsigned char *palette)
+{
+	int		i;
+
+	byte *rp = ( byte * ) r_rawpalette;
+
+	if ( palette )
+	{
+		for ( i = 0; i < 256; i++ )
 		{
-			row = (int)(i*hscale);
-			if (row > rows)
-				break;
-			source = data + cols*row;
-			dest = &image32[i*256];
-			fracstep = cols*0x10000/256;
-			frac = fracstep >> 1;
-			for (j=0 ; j<256 ; j++)
-			{
-				dest[j] = r_rawpalette[source[frac>>16]];
-				frac += fracstep;
-			}
+			rp[i*4+0] = palette[i*3+0];
+			rp[i*4+1] = palette[i*3+1];
+			rp[i*4+2] = palette[i*3+2];
+			rp[i*4+3] = 0xff;
 		}
-
-		qglTexImage2D (GL_TEXTURE_2D, 0, gl_tex_solid_format, 256, 256, 0, GL_RGBA, GL_UNSIGNED_BYTE, image32);
 	}
 	else
 	{
-		unsigned char *dest;
-
-		for (i=0 ; i<trows ; i++)
+		for ( i = 0; i < 256; i++ )
 		{
-			row = (int)(i*hscale);
-			if (row > rows)
-				break;
-			source = data + cols*row;
-			dest = &image8[i*256];
-			fracstep = cols*0x10000/256;
-			frac = fracstep >> 1;
-			for (j=0 ; j<256 ; j++)
-			{
-				dest[j] = source[frac>>16];
-				frac += fracstep;
-			}
+			rp[i*4+0] = d_8to24table[i] & 0xff;
+			rp[i*4+1] = ( d_8to24table[i] >> 8 ) & 0xff;
+			rp[i*4+2] = ( d_8to24table[i] >> 16 ) & 0xff;
+			rp[i*4+3] = 0xff;
 		}
-
-		qglTexImage2D( GL_TEXTURE_2D, 
-			           0, 
-					   GL_COLOR_INDEX8_EXT, 
-					   256, 256, 
-					   0, 
-					   GL_COLOR_INDEX, 
-					   GL_UNSIGNED_BYTE, 
-					   image8 );
 	}
-	qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-	qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
-	qglBegin (GL_QUADS);
-	qglTexCoord2f (0, 0);
-	qglVertex2f (x, y);
-	qglTexCoord2f (1, 0);
-	qglVertex2f (x+w, y);
-	qglTexCoord2f (1, t);
-	qglVertex2f (x+w, y+h);
-	qglTexCoord2f (0, t);
-	qglVertex2f (x, y+h);
-	qglEnd ();
+	if ( 0 ) // Let's see what happens, when this clear disappears. Nobody would dare to abuse SetCinemeaticPalette to clear the screen, right? --han
+	{
+		qglClearColor (0,0,0,0);
+		qglClear (GL_COLOR_BUFFER_BIT);
+		qglClearColor (1,0, 0.5 , 0.5);
+	}
 }
 

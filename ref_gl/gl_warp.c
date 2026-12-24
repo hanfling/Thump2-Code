@@ -1,4 +1,4 @@
-// gl_warp.c -- sky and water polygons
+// gl_warp.c -- sky and water polygons -- modified by Sebastian Kaufel 2026
 
 #include "gl_local.h"
 
@@ -590,7 +590,7 @@ qglRotatef (r_newrefdef.time * skyrotate, skyaxis[0], skyaxis[1], skyaxis[2]);
 qglPopMatrix ();
 #if 0
 glDisable (GL_BLEND);
-glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
+glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
 glColor4f (1,1,1,0.5);
 glEnable (GL_DEPTH_TEST);
 #endif
@@ -602,42 +602,56 @@ glEnable (GL_DEPTH_TEST);
 R_SetSky
 ============
 */
-// 3dstudio environment map names
-char	*suf[6] = {"rt", "bk", "lf", "ft", "up", "dn"};
 void R_SetSky (char *name, float rotate, vec3_t axis)
 {
+	int   format;
 	int		i;
+	int   found;
 	char	pathname[MAX_QPATH];
 
 	strncpy (skyname, name, sizeof(skyname)-1);
 	skyrotate = rotate;
 	VectorCopy (axis, skyaxis);
 
-	for (i=0 ; i<6 ; i++)
+	//
+	// First try tga and if at least one tga file got loaded use r_notexture for the missing.
+	// In case no tga file got loaded fallback to pcx.
+	//
+	// Originally pcx would be picked if hardware palettes were available, otherwise tga.
+	// If any side was missing r_notexture would be used for them.
+	//
+	// Convention is pcx being 8 bit and tga being 24 bit.
+	//
+	for ( format=0; format<2; format++ )
 	{
-		// chop down rotating skies for less memory
-		if (gl_skymip->value || skyrotate)
-			gl_picmip->value++;
+		// 3D Studio environment map names.
+		char	*suf[6] = { "rt", "bk", "lf", "ft", "up", "dn" };
 
-		if ( qglColorTableEXT && gl_ext_palettedtexture->value )
-			Com_sprintf (pathname, sizeof(pathname), "env/%s%s.pcx", skyname, suf[i]);
-		else
-			Com_sprintf (pathname, sizeof(pathname), "env/%s%s.tga", skyname, suf[i]);
+		found = 0;
 
-		sky_images[i] = GL_FindImage (pathname, it_sky);
-		if (!sky_images[i])
-			sky_images[i] = r_notexture;
-
-		if (gl_skymip->value || skyrotate)
-		{	// take less memory
-			gl_picmip->value--;
-			sky_min = 1.0/256;
-			sky_max = 255.0/256;
-		}
-		else	
+		for ( i=0; i<6 ; i++ )
 		{
-			sky_min = 1.0/512;
-			sky_max = 511.0/512;
+			if ( format==0 )
+				Com_sprintf( pathname, sizeof(pathname), "env/%s%s.tga", skyname, suf[i] );
+			else
+				Com_sprintf( pathname, sizeof(pathname), "env/%s%s.pcx", skyname, suf[i] );
+
+			sky_images[i] = GL_FindImage( pathname, it_sky );
+			if ( sky_images[i] )
+				found++;
 		}
+
+		if ( found )
+			break;
 	}
+
+	for ( i=0; i<6 ; i++ )
+	{
+		if ( !sky_images[i] )
+			sky_images[i] = r_notexture;
+	}
+
+	// Skies are 256x256, however there is clamp_to_edge and seamless cubemap filtering as well...
+	sky_min = (                                +1.0f)/(2.0f*sky_images[0]->upload_width);
+	sky_max = (2.0f*sky_images[0]->upload_width-1.0f)/(2.0f*sky_images[0]->upload_width);
 }

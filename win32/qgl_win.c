@@ -18,8 +18,6 @@ BOOL ( WINAPI * qwglSwapIntervalEXT)( int interval );
 #include "../ref_gl/qglfn.h"
 #undef QGLFN
 
-void ( APIENTRY * qglColorTableEXT)( int, int, int, int, int, const void * );
-
 /*
 ** QGL_Shutdown
 **

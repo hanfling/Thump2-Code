@@ -1,4 +1,4 @@
-// cl_main.c  -- client main loop
+// cl_main.c  -- client main loop -- modified by Sebastian Kaufel 2026
 
 #include "client.h"
 
@@ -1583,7 +1583,6 @@ cheatvar_t	cheatvars[] = {
 	{"fixedtime", "0"},
 	{"sw_draworder", "0"},
 	{"gl_lightmap", "0"},
-	{"gl_saturatelighting", "0"},
 	{NULL, NULL}
 };
 

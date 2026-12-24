@@ -54,6 +54,7 @@ typedef void (APIENTRYP PFNGLCOLOR4F) (GLfloat red, GLfloat green, GLfloat blue,
 typedef void (APIENTRYP PFNGLCOLOR4FV) (const GLfloat *v);
 typedef void (APIENTRYP PFNGLCOLOR4UBV) (const GLubyte *v);
 typedef void (APIENTRYP PFNGLTEXCOORD2F) (GLfloat s, GLfloat t);
+typedef void (APIENTRYP PFNGLMULTITEXCOORD2FPROC) (GLenum target, GLfloat s, GLfloat t);
 typedef void (APIENTRYP PFNGLENDPROC) (void);
 
 typedef void (APIENTRYP PFNGLFRUSTUM) (GLdouble left, GLdouble right, GLdouble bottom, GLdouble top, GLdouble zNear, GLdouble zFar);
@@ -67,25 +68,15 @@ typedef void (APIENTRYP PFNGLROTATEF) (GLfloat angle, GLfloat x, GLfloat y, GLfl
 typedef void (APIENTRYP PFNGLSCALEF) (GLfloat x, GLfloat y, GLfloat z);
 typedef void (APIENTRYP PFNGLTRANSLATEF) (GLfloat x, GLfloat y, GLfloat z);
 
-typedef void (APIENTRYP PFNGLENABLECLIENTSTATE) (GLenum array);
-typedef void (APIENTRYP PFNGLDISABLECLIENTSTATE) (GLenum array);
-typedef void (APIENTRYP PFNGLARRAYELEMENTPROC) (GLint i);
-typedef void (APIENTRYP PFNGLVERTEXPOINTER) (GLint size, GLenum type, GLsizei stride, const GLvoid *pointer);
-typedef void (APIENTRYP PFNGLCOLORPOINTER) (GLint size, GLenum type, GLsizei stride, const GLvoid *pointer);
-
 typedef void (APIENTRYP PFNGLALPHAFUNCPROC) (GLenum func, GLclampf ref);
-typedef void (APIENTRYP PFNGLTEXENVF) (GLenum target, GLenum pname, GLfloat param);
 typedef void (APIENTRYP PFNGLSHADEMODEL) (GLenum mode);
 
-typedef void (APIENTRYP PFNGLCLIENTACTIVETEXTUREPROC) (GLenum texture);
-typedef void (APIENTRYP PFNGLMULTITEXCOORD2FPROC) (GLenum target, GLfloat s, GLfloat t);
+typedef void (APIENTRYP PFNGLTEXENVIPROC) (GLenum target, GLenum pname, GLint param);
 #endif
 
 #define QGLFN(fn,pfn) extern pfn q##fn;
 #include "qglfn.h"
 #undef QGLFN
-
-extern	void ( APIENTRY * qglColorTableEXT)( int, int, int, int, int, const void * );
 
 #ifdef _WIN32
 extern BOOL ( WINAPI * qwglSwapIntervalEXT)( int interval );
@@ -95,8 +86,6 @@ extern BOOL ( WINAPI * qwglSwapIntervalEXT)( int interval );
 
 // local function in dll
 extern void *qwglGetProcAddress(char *symbol);
-
-extern void (*qgl3DfxSetPaletteEXT)(GLuint *);
 
 /*
 //FX Mesa Functions
@@ -116,21 +105,6 @@ extern Bool (*qglXMakeCurrent)( Display *dpy, GLXDrawable drawable, GLXContext c
 extern void (*qglXCopyContext)( Display *dpy, GLXContext src, GLXContext dst, GLuint mask );
 extern void (*qglXSwapBuffers)( Display *dpy, GLXDrawable drawable );
 
-// 3dfxSetPaletteEXT shunt
-void Fake_glColorTableEXT( GLenum target, GLenum internalformat,
-                             GLsizei width, GLenum format, GLenum type,
-                             const GLvoid *table );
-
 #endif // linux
-
-/*
-** extension constants
-*/
-
-#ifdef __sgi
-#define GL_SHARED_TEXTURE_PALETTE_EXT		GL_TEXTURE_COLOR_TABLE_SGI
-#else
-#define GL_SHARED_TEXTURE_PALETTE_EXT		0x81FB
-#endif
 
 #endif

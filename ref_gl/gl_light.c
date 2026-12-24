@@ -1,4 +1,4 @@
-// r_light.c
+// gl_light.c -- modified by Sebastian Kaufel 2026
 
 #include "gl_local.h"
 
@@ -436,14 +436,13 @@ Combine and scale multiple lightmaps into the floating format in blocklights
 void R_BuildLightMap (msurface_t *surf, byte *dest, int stride)
 {
 	int			smax, tmax;
-	int			r, g, b, a, max;
+	int			r, g, b, a, s;
 	int			i, j, size;
 	byte		*lightmap;
 	float		scale[4];
 	int			nummaps;
 	float		*bl;
 	lightstyle_t	*style;
-	int monolightmap;
 
 	if ( surf->texinfo->flags & (SURF_SKY|SURF_TRANS33|SURF_TRANS66|SURF_WARP) )
 		ri.Sys_Error (ERR_DROP, "R_BuildLightMap called for non-lit surface");
@@ -559,57 +558,32 @@ store:
 	stride -= (smax<<2);
 	bl = s_blocklights;
 
-	monolightmap = gl_monolightmap->string[0];
-
-	if ( monolightmap == '0' )
+	if ( !gl_monolightmap->value )
 	{
 		for (i=0 ; i<tmax ; i++, dest += stride)
 		{
 			for (j=0 ; j<smax ; j++)
 			{
-				
 				r = Q_ftol( bl[0] );
 				g = Q_ftol( bl[1] );
 				b = Q_ftol( bl[2] );
+				a = 255;
 
 				// catch negative lights
-				if (r < 0)
+				if ( r<0 )
 					r = 0;
-				if (g < 0)
+				if ( g<0 )
 					g = 0;
-				if (b < 0)
+				if ( b<0 )
 					b = 0;
 
-				/*
-				** determine the brightest of the three color components
-				*/
-				if (r > g)
-					max = r;
-				else
-					max = g;
-				if (b > max)
-					max = b;
-
-				/*
-				** alpha is ONLY used for the mono lightmap case.  For this reason
-				** we set it to the brightest of the color components so that 
-				** things don't get too dim.
-				*/
-				a = max;
-
-				/*
-				** rescale all the color components if the intensity of the greatest
-				** channel exceeds 1.0
-				*/
-				if (max > 255)
-				{
-					float t = 255.0F / max;
-
-					r = r*t;
-					g = g*t;
-					b = b*t;
-					a = a*t;
-				}
+				// catch maxed lights
+				if ( r>255 )
+					r = 255;
+				if ( g>255 )
+					g = 255;
+				if ( b>255 )
+					b = 255;
 
 				dest[0] = r;
 				dest[1] = g;
@@ -621,7 +595,7 @@ store:
 			}
 		}
 	}
-	else
+	else // monolightmap.
 	{
 		for (i=0 ; i<tmax ; i++, dest += stride)
 		{
@@ -631,74 +605,35 @@ store:
 				r = Q_ftol( bl[0] );
 				g = Q_ftol( bl[1] );
 				b = Q_ftol( bl[2] );
+				a = 255;
 
 				// catch negative lights
-				if (r < 0)
+				if ( r<0 )
 					r = 0;
-				if (g < 0)
+				if ( g<0 )
 					g = 0;
-				if (b < 0)
+				if ( b<0 )
 					b = 0;
 
-				/*
-				** determine the brightest of the three color components
-				*/
-				if (r > g)
-					max = r;
-				else
-					max = g;
-				if (b > max)
-					max = b;
+				// catch maxed lights
+				if ( r>255 )
+					r = 255;
+				if ( g>255 )
+					g = 255;
+				if ( b>255 )
+					b = 255;
 
-				/*
-				** alpha is ONLY used for the mono lightmap case.  For this reason
-				** we set it to the brightest of the color components so that 
-				** things don't get too dim.
-				*/
-				a = max;
+				// approximate relative luminance.
+				s = Q_ftol( sqrt(0.2126f*r*r+0.7152f*g*g+0.0722f*b*b) );
 
-				/*
-				** rescale all the color components if the intensity of the greatest
-				** channel exceeds 1.0
-				*/
-				if (max > 255)
-				{
-					float t = 255.0F / max;
+				if ( s<0 )
+					s = 0;
+				if ( s>255 )
+					s = 255;
 
-					r = r*t;
-					g = g*t;
-					b = b*t;
-					a = a*t;
-				}
-
-				/*
-				** So if we are doing alpha lightmaps we need to set the R, G, and B
-				** components to 0 and we need to set alpha to 1-alpha.
-				*/
-				switch ( monolightmap )
-				{
-				case 'L':
-				case 'I':
-					r = a;
-					g = b = 0;
-					break;
-				case 'C':
-					// try faking colored lighting
-					a = 255 - ((r+g+b)/3);
-					r *= a/255.0;
-					g *= a/255.0;
-					b *= a/255.0;
-					break;
-				case 'A':
-				default:
-					r = g = b = 0;
-					a = 255 - a;
-					break;
-				}
-
-				dest[0] = r;
-				dest[1] = g;
-				dest[2] = b;
+				dest[0] = s;
+				dest[1] = s;
+				dest[2] = s;
 				dest[3] = a;
 
 				bl += 3;

@@ -116,6 +116,7 @@ cvar_t	*r_lightlevel;	//FIXME HACK
 
 cvar_t	*vid_fullscreen;
 cvar_t	*vid_gamma;
+cvar_t	*vid_intensity;
 
 //PGM
 cvar_t	*sw_lockpvs;
@@ -252,6 +253,7 @@ void R_Register (void)
 	r_novis = ri.Cvar_Get( "r_novis", "0", 0 );
 
 	vid_fullscreen = ri.Cvar_Get( "vid_fullscreen", "0", CVAR_ARCHIVE );
+	vid_intensity = ri.Cvar_Get( "vid_intensity", "1.0", CVAR_ARCHIVE );
 	vid_gamma = ri.Cvar_Get( "vid_gamma", "1.0", CVAR_ARCHIVE );
 
 	ri.Cmd_AddCommand ("modellist", Mod_Modellist_f);

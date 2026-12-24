@@ -17,8 +17,6 @@ static FILE *log_fp = NULL;
 #include "../ref_gl/qglfn.h"
 #undef QGLFN
 
-void ( APIENTRY * qglColorTableEXT)( int, int, int, int, int, const void * );
-
 /*
 ** QGL_Shutdown
 **
@@ -29,8 +27,6 @@ void QGL_Shutdown( void )
 	#define QGLFN(fn,pfn) q##fn = NULL;
 	#include "../ref_gl/qglfn.h"
 	#undef QGLFN
-
-	qglColorTableEXT             = NULL;
 }
 
 /*
@@ -48,9 +44,6 @@ qboolean QGL_Init( const char *dllname )
 	#define QGLFN(fn,pfn) q##fn = GPA( #fn );
 	#include "../ref_gl/qglfn.h"
 	#undef QGLFN
-
-	qglColorTableEXT = glColorTableSGI;
-	qglColorTableEXT = 0;
 
 	return true;
 }

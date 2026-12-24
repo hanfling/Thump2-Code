@@ -9,11 +9,11 @@
 extern cvar_t *vid_ref;
 extern cvar_t *vid_fullscreen;
 extern cvar_t *vid_gamma;
-extern cvar_t *scr_viewsize;
+extern cvar_t *vid_intensity;
 
 static cvar_t *gl_mode;
-static cvar_t *gl_picmip;
-static cvar_t *gl_ext_palettedtexture;
+static cvar_t *gl_nearestkink;
+
 static cvar_t *gl_finish;
 
 static cvar_t *sw_mode;
@@ -39,12 +39,10 @@ static int				s_current_menu_index;
 
 static menulist_s		s_mode_list[2];
 static menulist_s		s_ref_list[2];
-static menuslider_s		s_tq_slider;
-static menuslider_s		s_screensize_slider[2];
+static menulist_s		s_filter_box;
 static menuslider_s		s_brightness_slider[2];
 static menulist_s  		s_fs_box[2];
 static menulist_s  		s_stipple_box;
-static menulist_s  		s_paletted_texture_box;
 static menulist_s  		s_finish_box;
 static menuaction_s		s_cancel_action[2];
 static menuaction_s		s_defaults_action[2];
@@ -64,13 +62,6 @@ static void DriverCallback( void *unused )
 		s_current_menu_index = 1;
 	}
 
-}
-
-static void ScreenSizeCallback( void *s )
-{
-	menuslider_s *slider = ( menuslider_s * ) s;
-
-	Cvar_SetValue( "viewsize", slider->curvalue * 10 );
 }
 
 static void BrightnessCallback( void *s )
@@ -113,9 +104,8 @@ static void ApplyChanges( void *unused )
 
 	Cvar_SetValue( "vid_gamma", gamma );
 	Cvar_SetValue( "sw_stipplealpha", s_stipple_box.curvalue );
-	Cvar_SetValue( "gl_picmip", 3 - s_tq_slider.curvalue );
+	Cvar_SetValue( "gl_nearestkink", 1 - s_filter_box.curvalue );
 	Cvar_SetValue( "vid_fullscreen", s_fs_box[s_current_menu_index].curvalue );
-	Cvar_SetValue( "gl_ext_palettedtexture", s_paletted_texture_box.curvalue );
 	Cvar_SetValue( "gl_finish", s_finish_box.curvalue );
 	Cvar_SetValue( "sw_mode", s_mode_list[SOFTWARE_MENU].curvalue );
 	Cvar_SetValue( "gl_mode", s_mode_list[OPENGL_MENU].curvalue );
@@ -174,6 +164,7 @@ void VID_MenuInit( void )
 	};
 
 	int i;
+	int y;
 
 	for ( mode_num = 0; VID_GetModeInfo( &mode_width, &mode_height,mode_num ); mode_num++ )
 		;
@@ -186,14 +177,12 @@ void VID_MenuInit( void )
 	}
 	resolutions[mode_num] = 0;
 
-	if ( !gl_picmip )
-		gl_picmip = Cvar_Get( "gl_picmip", "0", 0 );
+	if ( !gl_nearestkink )
+		gl_nearestkink = Cvar_Get( "gl_nearestkink", "0", 0 );
 	if ( !gl_mode )
 		gl_mode = Cvar_Get( "gl_mode", "0", 0 );
 	if ( !sw_mode )
 		sw_mode = Cvar_Get( "sw_mode", "0", 0 );
-	if ( !gl_ext_palettedtexture )
-		gl_ext_palettedtexture = Cvar_Get( "gl_ext_palettedtexture", "1", CVAR_ARCHIVE );
 	if ( !gl_finish )
 		gl_finish = Cvar_Get( "gl_finish", "0", CVAR_ARCHIVE );
 
@@ -202,12 +191,6 @@ void VID_MenuInit( void )
 
 	s_mode_list[SOFTWARE_MENU].curvalue = sw_mode->value;
 	s_mode_list[OPENGL_MENU].curvalue = gl_mode->value;
-
-	if ( !scr_viewsize )
-		scr_viewsize = Cvar_Get ("viewsize", "100", CVAR_ARCHIVE);
-
-	s_screensize_slider[SOFTWARE_MENU].curvalue = scr_viewsize->value/10;
-	s_screensize_slider[OPENGL_MENU].curvalue = scr_viewsize->value/10;
 
 	if ( strcmp( vid_ref->string, "soft" ) == 0 )
 	{
@@ -227,99 +210,96 @@ void VID_MenuInit( void )
 
 	for ( i = 0; i < 2; i++ )
 	{
+		y = 0;
+
 		s_ref_list[i].generic.type = MTYPE_SPINCONTROL;
 		s_ref_list[i].generic.name = "driver";
 		s_ref_list[i].generic.x = 0;
-		s_ref_list[i].generic.y = 0;
+		s_ref_list[i].generic.y = y;
 		s_ref_list[i].generic.callback = DriverCallback;
 		s_ref_list[i].itemnames = refs;
+
+		y += 10;
 
 		s_mode_list[i].generic.type = MTYPE_SPINCONTROL;
 		s_mode_list[i].generic.name = "video mode";
 		s_mode_list[i].generic.x = 0;
-		s_mode_list[i].generic.y = 10;
+		s_mode_list[i].generic.y = y;
 		s_mode_list[i].itemnames = resolutions;
 
-		s_screensize_slider[i].generic.type	= MTYPE_SLIDER;
-		s_screensize_slider[i].generic.x		= 0;
-		s_screensize_slider[i].generic.y		= 20;
-		s_screensize_slider[i].generic.name	= "screen size";
-		s_screensize_slider[i].minvalue = 3;
-		s_screensize_slider[i].maxvalue = 12;
-		s_screensize_slider[i].generic.callback = ScreenSizeCallback;
+		y += 10;
 
 		s_brightness_slider[i].generic.type	= MTYPE_SLIDER;
 		s_brightness_slider[i].generic.x	= 0;
-		s_brightness_slider[i].generic.y	= 30;
+		s_brightness_slider[i].generic.y	= y;
 		s_brightness_slider[i].generic.name	= "brightness";
 		s_brightness_slider[i].generic.callback = BrightnessCallback;
 		s_brightness_slider[i].minvalue = 5;
 		s_brightness_slider[i].maxvalue = 13;
 		s_brightness_slider[i].curvalue = ( 1.3 - vid_gamma->value + 0.5 ) * 10;
 
+		y += 10;
+
 		s_fs_box[i].generic.type = MTYPE_SPINCONTROL;
 		s_fs_box[i].generic.x	= 0;
-		s_fs_box[i].generic.y	= 40;
+		s_fs_box[i].generic.y	= y;
 		s_fs_box[i].generic.name	= "fullscreen";
 		s_fs_box[i].itemnames = yesno_names;
 		s_fs_box[i].curvalue = vid_fullscreen->value;
 
+		y += 20;
+
+		s_stipple_box.generic.type = MTYPE_SPINCONTROL;
+		s_stipple_box.generic.x	= 0;
+		s_stipple_box.generic.y	= y;
+		s_stipple_box.generic.name	= "stipple alpha";
+		s_stipple_box.curvalue = sw_stipplealpha->value;
+		s_stipple_box.itemnames = yesno_names;
+
+		s_filter_box.generic.type	= MTYPE_SPINCONTROL;
+		s_filter_box.generic.x		= 0;
+		s_filter_box.generic.y		= y;
+		s_filter_box.generic.name	= "filter textures";
+		s_filter_box.curvalue = !gl_nearestkink->value;
+		s_filter_box.itemnames = yesno_names;
+
+		y += 10;
+
+		s_finish_box.generic.type = MTYPE_SPINCONTROL;
+		s_finish_box.generic.x	= 0;
+		s_finish_box.generic.y	= y;
+		s_finish_box.generic.name	= "sync every frame";
+		s_finish_box.curvalue = gl_finish->value;
+		s_finish_box.itemnames = yesno_names;
+
+		y += 20;
+
 		s_defaults_action[i].generic.type = MTYPE_ACTION;
 		s_defaults_action[i].generic.name = "reset to defaults";
 		s_defaults_action[i].generic.x    = 0;
-		s_defaults_action[i].generic.y    = 90;
+		s_defaults_action[i].generic.y    = y;
 		s_defaults_action[i].generic.callback = ResetDefaults;
+
+		y += 10;
 
 		s_cancel_action[i].generic.type = MTYPE_ACTION;
 		s_cancel_action[i].generic.name = "cancel";
 		s_cancel_action[i].generic.x    = 0;
-		s_cancel_action[i].generic.y    = 100;
+		s_cancel_action[i].generic.y    = y;
 		s_cancel_action[i].generic.callback = CancelChanges;
 	}
 
-	s_stipple_box.generic.type = MTYPE_SPINCONTROL;
-	s_stipple_box.generic.x	= 0;
-	s_stipple_box.generic.y	= 60;
-	s_stipple_box.generic.name	= "stipple alpha";
-	s_stipple_box.curvalue = sw_stipplealpha->value;
-	s_stipple_box.itemnames = yesno_names;
-
-	s_tq_slider.generic.type	= MTYPE_SLIDER;
-	s_tq_slider.generic.x		= 0;
-	s_tq_slider.generic.y		= 60;
-	s_tq_slider.generic.name	= "texture quality";
-	s_tq_slider.minvalue = 0;
-	s_tq_slider.maxvalue = 3;
-	s_tq_slider.curvalue = 3-gl_picmip->value;
-
-	s_paletted_texture_box.generic.type = MTYPE_SPINCONTROL;
-	s_paletted_texture_box.generic.x	= 0;
-	s_paletted_texture_box.generic.y	= 70;
-	s_paletted_texture_box.generic.name	= "8-bit textures";
-	s_paletted_texture_box.itemnames = yesno_names;
-	s_paletted_texture_box.curvalue = gl_ext_palettedtexture->value;
-
-	s_finish_box.generic.type = MTYPE_SPINCONTROL;
-	s_finish_box.generic.x	= 0;
-	s_finish_box.generic.y	= 80;
-	s_finish_box.generic.name	= "sync every frame";
-	s_finish_box.curvalue = gl_finish->value;
-	s_finish_box.itemnames = yesno_names;
-
 	Menu_AddItem( &s_software_menu, ( void * ) &s_ref_list[SOFTWARE_MENU] );
 	Menu_AddItem( &s_software_menu, ( void * ) &s_mode_list[SOFTWARE_MENU] );
-	Menu_AddItem( &s_software_menu, ( void * ) &s_screensize_slider[SOFTWARE_MENU] );
 	Menu_AddItem( &s_software_menu, ( void * ) &s_brightness_slider[SOFTWARE_MENU] );
 	Menu_AddItem( &s_software_menu, ( void * ) &s_fs_box[SOFTWARE_MENU] );
 	Menu_AddItem( &s_software_menu, ( void * ) &s_stipple_box );
 
 	Menu_AddItem( &s_opengl_menu, ( void * ) &s_ref_list[OPENGL_MENU] );
 	Menu_AddItem( &s_opengl_menu, ( void * ) &s_mode_list[OPENGL_MENU] );
-	Menu_AddItem( &s_opengl_menu, ( void * ) &s_screensize_slider[OPENGL_MENU] );
 	Menu_AddItem( &s_opengl_menu, ( void * ) &s_brightness_slider[OPENGL_MENU] );
 	Menu_AddItem( &s_opengl_menu, ( void * ) &s_fs_box[OPENGL_MENU] );
-	Menu_AddItem( &s_opengl_menu, ( void * ) &s_tq_slider );
-	Menu_AddItem( &s_opengl_menu, ( void * ) &s_paletted_texture_box );
+	Menu_AddItem( &s_opengl_menu, ( void * ) &s_filter_box );
 	Menu_AddItem( &s_opengl_menu, ( void * ) &s_finish_box );
 
 	Menu_AddItem( &s_software_menu, ( void * ) &s_defaults_action[SOFTWARE_MENU] );
